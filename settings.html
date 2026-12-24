@@ -3,631 +3,454 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>Visual Tab Switcher Settings</title>
+  <script src="theme.js"></script>
   <style>
     :root {
-      --accent: #3b82f6;
-      --bg: #f3f3f3;
-      --nav-hover: rgba(0, 0, 0, .04);
-      --nav-active: rgba(0, 0, 0, .06);
-      --card: rgba(255, 255, 255, .78);
-      --card-hover: rgba(255, 255, 255, .95);
-      --stroke: rgba(0, 0, 0, .07);
-      --stroke-hi: rgba(0, 0, 0, .16);
-      --text: #1a1a1a;
-      --text-2: rgba(0, 0, 0, .62);
-      --text-3: rgba(0, 0, 0, .45);
-      --control: #ffffff;
-      --control-hover: #f9f9f9;
-      --icon-bg: rgba(0, 0, 0, .04);
-      --kbd: #ffffff;
-    }
-    body.dark {
-      --bg: #202020;
-      --nav-hover: rgba(255, 255, 255, .05);
-      --nav-active: rgba(255, 255, 255, .08);
-      --card: rgba(255, 255, 255, .05);
-      --card-hover: rgba(255, 255, 255, .08);
-      --stroke: rgba(255, 255, 255, .06);
-      --stroke-hi: rgba(255, 255, 255, .16);
-      --text: #ffffff;
-      --text-2: rgba(255, 255, 255, .72);
-      --text-3: rgba(255, 255, 255, .5);
-      --control: rgba(255, 255, 255, .06);
-      --control-hover: rgba(255, 255, 255, .09);
-      --icon-bg: rgba(255, 255, 255, .06);
-      --kbd: rgba(255, 255, 255, .07);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { color-scheme: light; }
-    body.dark { color-scheme: dark; }
-
-    /* Slim scrollbar with no white track: transparent track over the page
-       background, a thin grey thumb that matches the theme. */
-    html {
-      background: #f3f3f3;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, .28) transparent;
+      color-scheme: light;
+      --accent: #3b82f6; --knob: #fff;
+      --bg: #f6f6f7; --rail: #ececee; --card: #ffffff; --up: #ffffff; --well: #ececee; --on: #ffffff;
+      --line: rgba(0, 0, 0, .09); --line-2: rgba(0, 0, 0, .17); --off: #a9a9b0; --thumb: rgba(0, 0, 0, .28);
+      --text: #1a1a1c; --text-2: #55555b; --text-3: #68686f;
     }
     html.dark {
       color-scheme: dark;
-      background: #202020;
-      scrollbar-color: rgba(255, 255, 255, .22) transparent;
+      --bg: #141415; --rail: #0f0f10; --card: #19191b; --up: #262629; --well: #0f0f10; --on: #343438;
+      --line: rgba(237, 237, 237, .08); --line-2: rgba(237, 237, 237, .15); --off: #4a4a50; --thumb: rgba(255, 255, 255, .22);
+      --text: #ededed; --text-2: #a8a8ad; --text-3: #8f8f95;
     }
-    html:hover { scrollbar-color: rgba(0, 0, 0, .42) transparent; }
-    html.dark:hover { scrollbar-color: rgba(255, 255, 255, .34) transparent; }
-    * { scrollbar-width: thin; }
+    * { box-sizing: border-box; margin: 0; }
+    [hidden] { display: none !important; }
+    html { background: var(--bg); scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
     body {
-      font: 14px/1.43 "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
+      font: 14px/20px "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: grid; grid-template-columns: 248px minmax(0, 1fr);
     }
-    svg { flex: none; }
-
-    /* ---------- Navigation ---------- */
-    .sidebar {
-      width: 280px;
-      flex: none;
-      padding: 20px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-    }
-    .brand { display: flex; align-items: center; gap: 14px; padding: 4px 12px 22px; }
-    .brand img { width: 40px; height: 40px; border-radius: 10px; }
-    .brand-name { font-size: 15px; font-weight: 600; }
-    .brand-sub { font-size: 12px; color: var(--text-3); }
-    .nav-item {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      height: 40px;
-      padding: 0 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      user-select: none;
-      color: var(--text);
-    }
-    .nav-item svg { color: var(--text-2); }
-    .nav-item:hover { background: var(--nav-hover); }
-    .nav-item.active { background: var(--nav-active); font-weight: 600; }
-    .nav-item.active::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 12px;
-      bottom: 12px;
-      width: 3px;
-      border-radius: 3px;
-      background: var(--accent);
-    }
-    .sidebar-foot { margin-top: auto; padding: 12px 14px 0; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
-    .sidebar-foot svg { color: var(--accent); }
-    #status { color: var(--accent); font-weight: 600; }
-
-    /* ---------- Content ---------- */
-    main { flex: 1; min-width: 0; padding: 28px 40px 48px 16px; overflow-y: auto; }
-    .content { max-width: 860px; }
-    .section { display: none; }
-    .section.active { display: block; animation: enter .2s cubic-bezier(.16, 1, .3, 1); }
-    @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
-    h1 { font-size: 28px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 4px; }
-    .lead { color: var(--text-2); margin-bottom: 26px; }
-    h2 { font-size: 14px; font-weight: 600; margin: 24px 0 8px; }
-
-    .cards { display: flex; flex-direction: column; gap: 3px; }
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      min-height: 68px;
-      padding: 14px 18px;
-      background: var(--card);
-      border: 1px solid var(--stroke);
-      border-radius: 6px;
-      transition: background-color .1s;
-    }
-    .row:hover { background: var(--card-hover); }
-    .row-icon {
-      display: grid;
-      place-items: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: var(--icon-bg);
-      color: var(--text-2);
-      flex: none;
-    }
-    .label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .name { font-weight: 400; }
-    .desc { font-size: 12px; color: var(--text-2); margin-top: 1px; }
-    .control { display: flex; align-items: center; gap: 12px; flex: none; }
-
-    /* Combo box */
-    .select { position: relative; }
-    .select::after {
-      content: "";
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      width: 6px;
-      height: 6px;
-      margin-top: -5px;
-      border-right: 1.5px solid var(--text-2);
-      border-bottom: 1.5px solid var(--text-2);
-      transform: rotate(45deg);
-      pointer-events: none;
-    }
-    select {
-      appearance: none;
-      font: inherit;
-      color: var(--text);
-      min-width: 170px;
-      height: 32px;
-      padding: 0 34px 0 11px;
-      border-radius: 5px;
-      border: 1px solid var(--stroke-hi);
-      border-bottom-color: var(--stroke-hi);
-      background: var(--control);
-      cursor: pointer;
-    }
-    select:hover { background: var(--control-hover); }
-    select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    select option { background: var(--bg); color: var(--text); }
-
-    /* Slider */
-    input[type="range"] { accent-color: var(--accent); width: 180px; cursor: pointer; }
-    .value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
-
-    /* Toggle switch (Windows 11 style) */
-    .switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
-    .switch input { position: absolute; opacity: 0; pointer-events: none; }
-    .state { min-width: 24px; text-align: right; color: var(--text-2); }
-    .state::after { content: "Off"; }
-    .track {
-      position: relative;
-      width: 40px;
-      height: 20px;
-      border-radius: 10px;
-      border: 1px solid var(--text-2);
-      transition: background-color .12s, border-color .12s;
-    }
-    .track::after {
-      content: "";
-      position: absolute;
-      left: 3px;
-      top: 3px;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--text-2);
-      transition: transform .16s cubic-bezier(.16, 1, .3, 1), background-color .12s;
-    }
-    .switch:hover .track::after { transform: scale(1.12); }
-    .switch input:checked ~ .track { background: var(--accent); border-color: var(--accent); }
-    .switch input:checked ~ .track::after { background: #fff; transform: translateX(20px); }
-    .switch:hover input:checked ~ .track::after { transform: translateX(20px) scale(1.12); }
-    .switch input:checked ~ .state::after { content: "On"; }
-    .switch input:focus-visible ~ .track { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-    /* Keys & buttons */
+    button, select, input { font: inherit; color: inherit; }
+    button, select, label, input[type="range"], input[type="radio"], input[type="checkbox"] { cursor: pointer; }
+    :focus-visible, :has(> input:focus-visible):is(.tab, .seg label) { outline: 2px solid var(--accent); outline-offset: 2px; }
     kbd {
-      display: inline-flex;
-      align-items: center;
-      height: 26px;
-      padding: 0 9px;
-      border-radius: 5px;
-      font: 600 12px/1 "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
-      background: var(--kbd);
-      border: 1px solid var(--stroke-hi);
-      border-bottom-width: 2px;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 24px; padding: 0 8px; border-radius: 5px;
+      font: 500 12px/1 "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif; white-space: nowrap;
+      background: var(--up); color: var(--text); border: 1px solid var(--line-2); border-bottom-width: 2px;
     }
-    /* ---------- Style preview ---------- */
-    .preview {
-      --pv-surface: 32,32,32; --pv-surface-hi: 44,44,44; --pv-text: rgba(255,255,255,.85); --pv-mute: rgba(255,255,255,.35);
-      --pv-scrim: rgba(0,0,0,.42); --pv-alpha: 1; --r-panel: 14px; --r-card: 10px; --r-thumb: 6px;
-      position: relative; height: 210px; margin-bottom: 8px; border-radius: 8px; overflow: hidden;
-      border: 1px solid var(--stroke); display: grid; place-items: center;
-    }
-    .preview.light { --pv-surface: 249,249,249; --pv-surface-hi: 255,255,255; --pv-text: rgba(0,0,0,.8); --pv-mute: rgba(0,0,0,.25); --pv-scrim: rgba(0,0,0,.2); }
-    .preview.dim-none { --pv-scrim: transparent; }
-    .preview.dim-light { --pv-scrim: rgba(0,0,0,.15); }
-    .preview.light.dim-light { --pv-scrim: rgba(0,0,0,.08); }
-    .preview.dim-strong { --pv-scrim: rgba(0,0,0,.66); }
-    .preview.light.dim-strong { --pv-scrim: rgba(0,0,0,.42); }
-    .preview.corners-square { --r-panel: 5px; --r-card: 3px; --r-thumb: 2px; }
-    .preview.corners-round { --r-panel: 22px; --r-card: 15px; --r-thumb: 10px; }
-    .pv-page { position: absolute; inset: 0; background: linear-gradient(135deg, #1e3a8a, #7c3aed 45%, #db2777 80%, #f59e0b); }
-    .pv-blob { position: absolute; border-radius: 50%; filter: blur(2px); }
-    .pv-blob.b1 { width: 160px; height: 160px; left: 6%; top: -30px; background: #22d3ee; }
-    .pv-blob.b2 { width: 120px; height: 120px; right: 10%; bottom: -20px; background: #facc15; }
-    .pv-blob.b3 { width: 90px; height: 90px; left: 48%; top: 40%; background: #34d399; }
-    .pv-lines { position: absolute; left: 24px; top: 22px; display: flex; flex-direction: column; gap: 9px; }
-    .pv-lines i { display: block; height: 7px; width: 220px; border-radius: 4px; background: rgba(255,255,255,.75); }
-    .pv-lines i:nth-child(2n) { width: 160px; }
-    .pv-scrim { position: absolute; inset: 0; background: var(--pv-scrim); }
-    .pv-panel {
-      position: relative; padding: 12px; border-radius: var(--r-panel);
-      background: linear-gradient(180deg, rgba(var(--pv-surface-hi), var(--pv-alpha)), rgba(var(--pv-surface), var(--pv-alpha)) 40px);
-      border: 1px solid rgba(255,255,255,.12); box-shadow: 0 20px 44px rgba(0,0,0,.45);
-    }
-    .preview.translucent .pv-panel { -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
-    .pv-cards { display: flex; gap: 8px; }
-    .pv-card { display: flex; flex-direction: column; gap: 6px; width: 112px; padding: 6px; border-radius: var(--r-card); }
-    .preview.title-bottom .pv-card { flex-direction: column-reverse; } /* Tab title position: below preview */
-    .pv-hints { display: flex; justify-content: center; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.22); }
-    .pv-hints b { font: 600 8px/1 "Segoe UI", system-ui, sans-serif; padding: 3px 5px; border-radius: 3px; color: var(--pv-text); opacity: .7;
-      border: 1px solid rgba(128,128,128,.35); border-bottom-width: 2px; }
-    .preview.no-hints .pv-hints { display: none; } /* Show keyboard hints: off */
-    .pv-card.sel { background: rgba(128,128,128,.14); box-shadow: 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent); }
-    .pv-head { display: flex; align-items: center; gap: 6px; height: 14px; }
-    .pv-head b { width: 10px; height: 10px; border-radius: 3px; background: var(--pv-mute); }
-    .pv-head span { height: 6px; width: 60px; border-radius: 3px; background: var(--pv-mute); }
-    .pv-thumb { height: 64px; border-radius: var(--r-thumb); }
-    .pv-thumb.t1 { background: linear-gradient(160deg, #e2e8f0 0 30%, #94a3b8 30%); }
-    .pv-thumb.t2 { background: linear-gradient(160deg, #fecaca 0 30%, #ef4444 30%); }
-    .pv-thumb.t3 { background: linear-gradient(160deg, #bbf7d0 0 30%, #10b981 30%); }
-    .pv-caption { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 10px; }
-    .pv-caption span { height: 7px; width: 120px; border-radius: 4px; background: var(--pv-text); opacity: .8; }
-    .pv-caption i { height: 5px; width: 80px; border-radius: 3px; background: var(--pv-mute); }
-    .row.disabled { opacity: .5; }
-    .row.disabled input { pointer-events: none; }
+    code { font: 13px Consolas, ui-monospace, monospace; color: var(--text); }
 
-    .progress { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--stroke-hi); overflow: hidden; max-width: 360px; }
-    .progress-bar { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .2s; }
-    #captureText { min-width: 0; white-space: nowrap; }
-    .shortcut-key { cursor: pointer; transition: background-color .1s, border-color .1s, color .1s; }
-    .shortcut-key:hover { color: var(--accent); border-color: var(--accent); }
-    .shortcut-key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .btn {
-      font: inherit;
-      height: 32px;
-      padding: 0 14px;
-      border-radius: 5px;
-      border: 1px solid var(--stroke-hi);
-      background: var(--control);
-      color: var(--text);
-      cursor: pointer;
-    }
-    .btn:hover { background: var(--control-hover); }
-    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .btn.danger { background: #c42b1c; border-color: #c42b1c; color: #fff; font-weight: 600; }
+    /* Sidebar: sections are tab cards, the current one has the switcher's ring */
+    .rail { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px; background: var(--rail); border-right: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 20px; font-size: 15px; font-weight: 600; }
+    .brand img { width: 32px; height: 32px; }
+    .tab { display: block; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--text-2); text-align: left; font-weight: 500; transition: background-color .12s; }
+    .tab span { display: block; padding: 0 4px 8px; }
+    .tab .pic { display: block; width: 100%; border-radius: 6px; opacity: .72; transition: opacity .12s; }
+    .tab:hover .pic { opacity: 1; }
+    .tab.on, .tab:has(:checked) { background: var(--up); color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+    .tab.on .pic, .tab:has(:checked) .pic { opacity: 1; }
+    .tab input { position: absolute; opacity: 0; pointer-events: none; }
+    .foot { margin-top: auto; padding: 16px 8px 0; display: grid; gap: 12px; font-size: 13px; color: var(--text-3); }
+    .foot a { color: var(--text); font-size: 14px; text-decoration: none; }
+    .foot a:hover { text-decoration: underline; }
+    #status { color: var(--text); font-weight: 600; }
+
+    /* Sections: settings on the left, live preview stays in view on the right */
+    .section { display: none; }
+    .section.active { display: grid; grid-template-columns: minmax(480px, 680px) minmax(0, 520px); gap: 0 8px; align-items: start; padding: 0 40px 0 8px; }
+    .settings { padding: 32px; min-width: 0; }
+    aside { position: sticky; top: 0; padding: 32px 0; min-width: 0; }
+    h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", -apple-system, system-ui, sans-serif; }
+    .lead { margin: 4px 0 28px; color: var(--text-2); }
+    h2 { margin: 28px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 -8px; }
+    .styles .tab { position: relative; }
+
+    .group { padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .row { display: flex; align-items: center; gap: 20px; min-height: 56px; padding: 10px 0; }
+    .row + .row { border-top: 1px solid var(--line); }
+    .row.disabled { opacity: .45; }
+    .label { flex: 1; min-width: 0; }
+    .name { display: block; }
+    .label small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-3); }
+    .control { display: flex; align-items: center; gap: 12px; }
+    .keycaps { display: flex; gap: 4px; padding: 0; border: 0; border-radius: 5px; background: none; }
+    .keycaps:hover kbd { border-color: var(--accent); }
+
+    .seg { flex: none; display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); }
+    .seg label { position: relative; border-radius: 6px; }
+    .seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .seg span { display: block; padding: 4px 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+    .seg label:hover span { color: var(--text); }
+    .seg input:checked + span { background: var(--on); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+    .corner { display: block; width: 16px; height: 16px; margin: 2px 0; border: solid currentColor; border-width: 1.5px 0 0 1.5px; }
+
+    .swatches { display: flex; gap: 8px; }
+    .swatches input { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
+    .swatches input:checked { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
+    .swatches input:focus-visible { outline-offset: 5px; }
+
+    .toggle { appearance: none; flex: none; position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--off); transition: background-color .12s; }
+    .toggle::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .16s cubic-bezier(.22, 1, .36, 1); }
+    .toggle:checked { background: var(--accent); }
+    .toggle:checked::after { transform: translateX(18px); background: var(--knob); }
+
+    .range { display: flex; align-items: center; gap: 12px; }
+    .range input { width: 176px; accent-color: var(--accent); }
+    .value { min-width: 40px; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .value:empty { display: none; }
+
+    .select { position: relative; flex: none; }
+    .select::after { content: ""; position: absolute; right: 13px; top: 11px; width: 6px; height: 6px; border: solid var(--text-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+    select { appearance: none; min-width: 72px; height: 32px; padding: 0 32px 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--up); }
+    .btn:disabled { opacity: .45; pointer-events: none; }
+    .btn { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--up); white-space: nowrap; }
+    .btn:hover, select:hover { border-color: var(--text-3); }
+    .btn.danger { background: #c42b1c; border-color: #c42b1c; color: #fff; }
     .btn.danger:hover { background: #a32315; }
-    .row.confirming { border-color: rgba(196, 43, 28, .55); background: color-mix(in srgb, #c42b1c 8%, var(--card)); }
-    .row.confirming .row-icon { color: #c42b1c; }
+    dialog { margin: auto; width: min(460px, 100% - 32px); padding: 24px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 24px 64px rgba(0, 0, 0, .4); }
+    dialog::backdrop { background: rgba(0, 0, 0, .5); }
+    dialog h2 { margin: 0 0 12px; font-size: 18px; line-height: 24px; }
+    dialog p { margin-bottom: 12px; color: var(--text-2); }
+    dialog b { color: var(--text); }
+    dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--knob); }
+    .notice { margin-top: 16px; border-color: var(--accent); }
+    .row.confirming { flex-wrap: wrap; justify-content: flex-end; }
+    .row.confirming .label { flex-basis: 100%; }
+    .progress { display: block; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
+    .progress-bar { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
-    .keys {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 3px;
-    }
-    .key-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 16px;
-      background: var(--card);
-      border: 1px solid var(--stroke);
-      border-radius: 6px;
-    }
-    .key-row span { color: var(--text-2); font-size: 13px; }
-    .note { font-size: 12px; color: var(--text-2); margin-top: 10px; }
+    .help { font-size: 12px; line-height: 16px; }
+    .help h2 { margin-top: 16px; font-size: 13px; }
+    .help kbd { height: 20px; min-width: 20px; padding: 0 6px; font-size: 11px; }
+    .help code { font-size: 12px; }
+    .keys { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+    .keys.one { grid-template-columns: 1fr; }
+    .keys div { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 4px 0; border-bottom: 1px solid var(--line); color: var(--text-2); }
+    .keys div > span { margin-right: auto; }
+    .keys code { margin: 0 4px; }
+    .steps { padding: 4px 0 16px; color: var(--text-2); }
+    .steps ol { padding-left: 20px; display: grid; gap: 12px; }
+    .steps li { padding-left: 4px; }
+    .steps .btn { margin-right: 6px; color: var(--text); }
+    .steps pre { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--well); color: var(--text); font: 12px/18px Consolas, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+    .note { margin-top: 12px; font-size: 13px; color: var(--text-3); }
+    .help .note { font-size: 12px; }
 
-    @media (max-width: 760px) {
-      body { flex-direction: column; }
-      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px; }
-      .brand { width: 100%; padding-bottom: 8px; }
-      .sidebar-foot { display: none; }
-      main { padding: 8px 16px 32px; }
+    /* ---------- Live preview ---------- */
+    .win {
+      --surface: 249, 249, 249; --surface-hi: 255, 255, 255; --pt: #1a1a1a; --pt-2: rgba(0, 0, 0, .62); --pl: rgba(0, 0, 0, .1); --tile: rgba(0, 0, 0, .05); --scrim: rgba(0, 0, 0, .2);
+      --alpha: 1; --behind: linear-gradient(transparent, transparent); --rp: 16px; --rc: 12px; --rt: 7px;
+      contain: paint; zoom: .64; position: relative; height: 560px; border-radius: 18px; overflow: hidden; background: #2a2a2d;
+      display: grid; place-items: center; padding: 36px 24px 0; font-size: 12px; line-height: 16px;
+    }
+    /* Solid outline on top of everything, so no lighter pixels show through at the corners */
+    .win::after { content: ""; position: absolute; inset: 0; z-index: 20; border-radius: inherit; border: 2px solid #3c3c40; pointer-events: none; }
+    .win.dark { --surface: 32, 32, 32; --surface-hi: 44, 44, 44; --pt: #fff; --pt-2: rgba(255, 255, 255, .7); --pl: rgba(255, 255, 255, .12); --tile: rgba(255, 255, 255, .06); --scrim: rgba(0, 0, 0, .45); }
+    .win.dim-none { --scrim: transparent; }
+    .win.dim-light { --scrim: rgba(0, 0, 0, .08); }   .win.dark.dim-light { --scrim: rgba(0, 0, 0, .2); }
+    .win.dim-strong { --scrim: rgba(0, 0, 0, .42); }  .win.dark.dim-strong { --scrim: rgba(0, 0, 0, .66); }
+    .win.corners-square { --rp: 6px; --rc: 4px; --rt: 2px; }
+    .win.corners-round { --rp: 24px; --rc: 18px; --rt: 12px; }
+    .pv-bar { position: absolute; inset: 0 0 auto; z-index: 3; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #2a2a2d; color: #b4b4b9; }
+    .pv-bar u { width: 9px; height: 9px; border-radius: 50%; background: #55555a; }
+    .pv-bar span { flex: 1; margin-left: 12px; padding: 2px 12px; border-radius: 6px; background: #1c1c1e; }
+    .pv-page { position: absolute; inset: 36px 0 0; padding: 28px 56px; background: #e9e7e2; color: #23211e; font: 15px/26px Georgia, serif; }
+    .pv-page b { display: block; margin-bottom: 12px; font: 400 32px/40px Georgia, serif; }
+    .pv-page p { max-width: 560px; margin-bottom: 14px; }
+    .pv-page::after { content: ""; position: absolute; inset: 0; background: var(--scrim); }
+    .pv-panel {
+      position: relative; z-index: 1; width: 100%; max-width: 760px; padding: 12px; border-radius: var(--rp); color: var(--pt); border: 1px solid var(--pl);
+      background: linear-gradient(rgba(var(--surface-hi), var(--alpha)), rgba(var(--surface), var(--alpha)) 40px), var(--behind); box-shadow: 0 20px 44px rgba(0, 0, 0, .4);
+    }
+    /* The page as it looks blurred, painted once. A real backdrop-filter is redrawn on every scrolled frame. */
+    .win.translucent { --behind: linear-gradient(var(--scrim), var(--scrim)), linear-gradient(174deg, #dcd6c9, #c5bfb0 28%, #e0dacd 52%, #cbc4b5 76%, #e6e1d6); }
+    .pv-cards { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 8px; }
+    .rows-3 .pv-panel { max-width: 540px; }
+    .pv-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--rc); }
+    .pv-card.sel { background: var(--tile); box-shadow: 0 0 0 2px var(--accent); }
+    .title-below .pv-card { flex-direction: column-reverse; }
+    .pv-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .pv-head i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+    .pv-head span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .pv-head svg, .pv-tile svg { flex: none; width: 14px; height: 14px; }
+    .pv-head mark { color: inherit; border-radius: 2px; background: color-mix(in srgb, var(--accent) 42%, transparent); }
+    .pv-thumb { aspect-ratio: 16 / 10; border-radius: var(--rt); overflow: hidden; background: var(--tile); }
+    .pv-thumb svg { display: block; width: 100%; height: 100%; }
+    .no-shots .pv-thumb svg { visibility: hidden; }
+    .pv-cap { margin-top: 12px; text-align: center; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .pv-cap small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--pt-2); }
+    .pv-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pl); color: var(--pt-2); }
+    .win kbd { height: 20px; min-width: 20px; margin-right: 6px; padding: 0 6px; font-size: 11px; color: var(--pt-2); background: var(--tile); border-color: var(--pl); }
+    .no-hints .pv-hints { display: none; }
+
+    .pv-search { display: flex; align-items: center; gap: 10px; height: 36px; margin-bottom: 12px; padding: 0 6px 0 12px; border-radius: 8px; background: var(--tile); border: 1px solid var(--pl); border-bottom: 2px solid var(--accent); }
+    .pv-search svg { width: 16px; height: 16px; }
+    .pv-search span { margin-right: auto; font-size: 14px; }
+    .pv-search s { text-decoration: none; opacity: .55; }
+    .pv-search kbd { margin: 0 0 0 6px; }
+    .pv-search b { padding: 4px 10px; border-radius: 5px; background: var(--tile); font-weight: 500; }
+    .pv-tile { height: 88px; border: 1px solid var(--pl); border-radius: var(--rt); background: var(--tile); display: grid; align-content: center; justify-items: center; gap: 6px; font-size: 11px; line-height: 14px; color: var(--pt-2); overflow: hidden; white-space: nowrap; }
+    .pv-tile i { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font: 600 14px "Segoe UI", system-ui, sans-serif; color: #fff; }
+    .pv-tile svg { width: 30px; height: 28px; }
+
+    /* Arc: compact cards, tinted selection; titles-over puts the titles on the previews */
+    .style-arc .pv-panel { background: linear-gradient(rgba(var(--surface), var(--alpha)), rgba(var(--surface), var(--alpha))), var(--behind); }
+    .style-arc .pv-cards { gap: 4px; }
+    .style-arc .pv-card { gap: 6px; padding: 6px; }
+    .style-arc .pv-card.sel { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: none; }
+    .style-arc .sel .pv-thumb { box-shadow: 0 0 0 2px var(--accent); }
+    .titles-over .pv-cards { gap: 10px; }
+    .titles-over .pv-card, .titles-over .pv-card.sel { position: relative; padding: 0; background: none; }
+    .titles-over .pv-thumb { border-radius: var(--rc); }
+    .titles-over .sel .pv-thumb { box-shadow: 0 0 0 3px var(--accent); }
+    .titles-over .pv-head { position: absolute; inset: 0 0 auto; padding: 8px 10px 14px; border-radius: var(--rc) var(--rc) 0 0; color: #fff; font-weight: 600; background: linear-gradient(rgba(0, 0, 0, .78), rgba(0, 0, 0, .6) 55%, transparent); }
+    /* Stack: the next tabs wait behind the selected one */
+    .style-stack .pv-panel { max-width: 440px; height: 440px; padding: 0; border: 0; background: none; box-shadow: none; }
+    .style-stack .pv-card { position: absolute; left: 0; right: 0; top: calc((5 - var(--d)) * 32px); height: 280px; z-index: calc(9 - var(--d)); gap: 0; padding: 0 8px 8px; transform: scale(calc(1 - var(--d) * .035)); transform-origin: top; background: linear-gradient(rgba(var(--surface), var(--alpha)), rgba(var(--surface), var(--alpha))), var(--behind); box-shadow: 0 0 0 1px var(--pl), 0 12px 32px rgba(0, 0, 0, .3); }
+    .style-stack .pv-card.sel { background: linear-gradient(rgba(var(--surface), var(--alpha)), rgba(var(--surface), var(--alpha))), var(--behind); box-shadow: 0 0 0 2px var(--accent), 0 24px 48px rgba(0, 0, 0, .4); }
+    .style-stack.title-below .pv-card { top: calc(var(--d) * 32px); padding: 8px 8px 0; transform-origin: bottom; }
+    .style-stack .pv-hints { position: absolute; z-index: 10; top: 456px; left: 50%; width: max-content; gap: 6px 12px; margin: 0; padding: 8px 12px; transform: translateX(-50%); border: 1px solid var(--pl); border-radius: var(--rc); background: rgb(var(--surface)); }
+    .style-stack:not(.no-hints) .pv-panel { margin-bottom: 44px; }
+    .style-stack .pv-head { height: 32px; flex: none; padding: 0 6px; font-size: 13px; }
+    .style-stack .pv-head small { margin-left: auto; color: var(--pt-2); font-size: 12px; }
+    .style-stack .sel .pv-head span { font-weight: 600; }
+    .style-stack .pv-thumb { flex: 1; min-height: 0; aspect-ratio: auto; }
+
+    /* Rows instead of cards: Split, List, Columns, Folders */
+    .flat .pv-panel { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+    .flat .pv-search { height: 48px; flex: none; margin: 0; padding: 0 12px 0 16px; border: 0; border-bottom: 1px solid var(--pl); border-radius: 0; background: none; }
+    .flat .pv-search span { font-size: 16px; }
+    .flat .pv-hints { flex: none; justify-content: flex-start; margin: 0; padding: 10px 16px; }
+    .flat .pv-hints em { margin-left: auto; font-style: normal; }
+    .pv-list { min-width: 0; padding: 8px; }
+    .pv-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 10px; border-radius: min(var(--rc), 12px); font-size: 13px; white-space: nowrap; }
+    .corners-medium .pv-line { border-radius: 8px; }
+    .pv-line.sel { background: linear-gradient(var(--tile), var(--tile)), color-mix(in srgb, var(--accent) 26%, transparent); }
+    .pv-line.path { background: var(--tile); }
+    .pv-line i { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+    .pv-line svg { flex: none; width: 16px; height: 16px; }
+    .pv-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .pv-line small { font-size: 12px; line-height: 16px; color: var(--pt-2); }
+    .pv-line span small { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .pv-line mark { color: inherit; border-radius: 2px; background: color-mix(in srgb, var(--accent) 42%, transparent); }
+    .pv-group { display: flex; align-items: center; gap: 8px; padding: 10px 10px 4px; font-weight: 600; color: var(--pt-2); }
+    .pv-group svg { width: 14px; height: 14px; }
+    .style-list .pv-panel, .style-folders .pv-panel { max-width: 540px; }
+    .pv-split { display: grid; grid-template-columns: 38.5fr 61.5fr; }
+    .pv-split .pv-card { gap: 10px; padding: 14px; border-radius: 0; border-left: 1px solid var(--pl); }
+    .pv-split .pv-head { flex-wrap: wrap; gap: 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .pv-split .pv-head small { flex: 1 0 100%; padding-left: 22px; font-size: 12px; font-weight: 400; color: var(--pt-2); }
+    .pv-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 280px; }
+    .pv-columns .pv-list + .pv-list { border-left: 1px solid var(--pl); }
+    .pv-columns .pv-line { height: 36px; gap: 8px; padding: 0 8px; }
+
+    /* Narrower windows: the preview moves above the settings */
+    @media (max-width: 1400px) {
+      .section.active { display: flex; flex-direction: column; align-items: stretch; max-width: 760px; padding: 0 8px; }
+      aside { display: contents; }
+      .win { order: -1; width: min(520px, 100% - 64px); margin: 32px 50px 0; }
+      .settings { padding-bottom: 0; }
+      .help { padding: 0 32px 32px; }
+    }
+    @media (max-width: 800px) {
+      body { display: block; }
+      .rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 16px; border: 0; }
+      .brand { width: 100%; padding: 0; }
+      .rail .tab { flex: 1; min-width: 0; }
+      .foot { width: 100%; margin: 0; padding: 0; display: flex; justify-content: space-between; }
+      .section.active { padding: 0; }
+      .settings { padding: 24px 16px 0; }
+      .help { padding: 0 16px 24px; }
+      .win { width: auto; margin: 8px 25px 0; }
       .row { flex-wrap: wrap; }
-      .control { width: 100%; justify-content: flex-end; }
+      .label { flex-basis: 220px; }
+      .keys { grid-template-columns: 1fr; }
     }
-    @media (prefers-reduced-motion: reduce) { .section.active { animation: none; } }
+    /* Motion: short fades only, and none while the saved settings are filled in */
+    .btn, select, .keycaps kbd { transition: border-color .12s, background-color .12s; }
+    .tab { transition: background-color .16s, box-shadow .16s, color .16s; }
+    .seg span, .swatches input { transition: background-color .16s, box-shadow .16s, color .16s; }
+    .row { transition: opacity .16s; }
+    .section.enter > .settings, .section.enter .win { animation: section-in .2s cubic-bezier(.22, 1, .36, 1); }
+    .ready .steps, .ready .notice, .ready [data-custom] { animation: fade-in .16s ease-out; }
+    .pv-panel.swap { animation: fade-in .16s ease-out; }
+    @keyframes section-in { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes fade-in { from { opacity: .3; } }
+    html:not(.ready) * { transition: none !important; }
+    html:not(.ready) body { visibility: hidden; } /* only the background until everything is filled in */
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
-  <nav class="sidebar">
-    <div class="brand">
-      <img src="icons/icon128.png" alt="">
-      <div>
-        <div class="brand-name">Visual Tab Switcher</div>
-        <div class="brand-sub">Settings</div>
-      </div>
-    </div>
-    <div class="nav-item active" data-section="general">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="4" height="10" rx="1"/><rect x="6.5" y="3" width="4" height="10" rx="1"/><rect x="11.5" y="3" width="3" height="10" rx="1"/></svg>
-      Tab Switcher
-    </div>
-    <div class="nav-item" data-section="tab-search">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M10.7 10.7 14.3 14.3"/></svg>
-      Tab Search
-    </div>
-    <div class="nav-item" data-section="bookmark-search">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M4 1.8h8v12.4L8 11.2l-4 3z"/></svg>
-      Bookmark Search
-    </div>
-    <a class="nav-item" href="welcome.html" id="runSetup" style="margin-top:auto;text-decoration:none">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 9.6 6l4.4.3-3.4 2.8 1.1 4.3L8 11l-3.7 2.4 1.1-4.3L2 6.3 6.4 6z"/></svg>
-      Run setup again
-    </a>
-    <div class="sidebar-foot" style="margin-top:4px">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
-      <span>Changes save automatically</span>
-      <span id="status" role="status"></span>
+  <nav class="rail" aria-label="Settings">
+    <div class="brand"><img src="icons/icon128.png" alt="">Visual Tab Switcher</div>
+    <button class="tab on" data-section="general" aria-current="page"><span>Tab Switcher</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="22" y="20" width="156" height="46" rx="7" fill="#1d1d1f"/><rect x="30" y="28" width="40" height="28" rx="4" fill="#e7e2d8"/><rect x="80" y="28" width="40" height="28" rx="4" fill="#e98a4b"/><rect x="130" y="28" width="40" height="28" rx="4" fill="#5c9a7a"/><rect x="77" y="25" width="46" height="34" rx="6" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg></button>
+    <button class="tab" data-section="tab-search"><span>Tab Search</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#26262a"/><rect x="30" y="12" width="140" height="16" rx="5" fill="#3a3a40"/><path d="M42.500 22l2.500 2.500M43 19.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="#c9c9cd" stroke-width="1.300"/><rect x="50" y="18" width="34" height="4" rx="2" fill="#dcdce0"/><rect x="32" y="36" width="8" height="8" rx="2" fill="#e98a4b"/><rect x="46" y="38" width="80" height="4" rx="2" fill="#6c6c73"/><rect x="32" y="50" width="8" height="8" rx="2" fill="#5c9a7a"/><rect x="46" y="52" width="100" height="4" rx="2" fill="#6c6c73"/><rect x="32" y="64" width="8" height="8" rx="2" fill="#5b8fd0"/><rect x="46" y="66" width="62" height="4" rx="2" fill="#6c6c73"/></svg></button>
+    <button class="tab" data-section="bookmark-search"><span>Bookmark Search</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#26262a"/><path d="M22 28h16l4 5h20v26h-40z" fill="#d9b25f"/><rect x="26" y="66" width="32" height="4" rx="2" fill="#6c6c73"/><path d="M80 28h16l4 5h20v26h-40z" fill="#d9b25f"/><rect x="84" y="66" width="32" height="4" rx="2" fill="#6c6c73"/><path d="M138 28h16l4 5h20v26h-40z" fill="#a98a49"/><rect x="142" y="66" width="32" height="4" rx="2" fill="#6c6c73"/></svg></button>
+    <div class="foot">
+      <a href="welcome.html" id="runSetup">Run setup again</a>
+      <span>Changes save automatically <b id="status" role="status"></b></span>
     </div>
   </nav>
 
   <main>
-    <div class="content">
-
-      <!-- ===================== Tab Switcher ===================== -->
-      <section class="section active" id="general">
+    <section class="section active" id="general">
+      <div class="settings">
         <h1>Tab Switcher</h1>
-        <p class="lead">Hold Alt, tap Q to move through your recent tabs, release Alt to switch.</p>
-
+        <p class="lead">Hold <span data-mod>Alt</span>, tap <span data-tap>Q</span> to move through your recent tabs, release <span data-mod>Alt</span> to switch</p>
+        <h2>Switcher style</h2>
+        <div class="styles" role="radiogroup" aria-label="Switcher style"><label class="tab"><input type="radio" name="switcherStyle" value="classic"><span>Classic</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="22" y="14" width="156" height="58" rx="7" fill="#1d1d1f"/><rect x="30" y="22" width="40" height="28" rx="4" fill="#e7e2d8"/><rect x="80" y="22" width="40" height="28" rx="4" fill="#e98a4b"/><rect x="130" y="22" width="40" height="28" rx="4" fill="#5c9a7a"/><rect x="77" y="19" width="46" height="34" rx="6" fill="none" style="stroke:var(--accent)" stroke-width="2"/><rect x="80" y="57" width="40" height="3" rx="1" fill="#77777d"/><rect x="62" y="64" width="76" height="3" rx="1" fill="#77777d"/></svg></label><label class="tab"><input type="radio" name="switcherStyle" value="arc"><span>Arc</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="14" y="12" width="172" height="60" rx="7" fill="#1d1d1f"/><rect x="50" y="15" width="34" height="26" rx="4" fill="none" style="fill:color-mix(in srgb,var(--accent) 35%,transparent)"/><rect x="20" y="18" width="28" height="16" rx="2.5" fill="#e7e2d8"/><rect x="20" y="37" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="53" y="18" width="28" height="16" rx="2.5" fill="#5c9a7a"/><rect x="53" y="37" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="86" y="18" width="28" height="16" rx="2.5" fill="#c4517a"/><rect x="86" y="37" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="119" y="18" width="28" height="16" rx="2.5" fill="#e98a4b"/><rect x="119" y="37" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="152" y="18" width="28" height="16" rx="2.5" fill="#5b8fd0"/><rect x="152" y="37" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="20" y="46" width="28" height="16" rx="2.5" fill="#e98a4b"/><rect x="20" y="65" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="53" y="46" width="28" height="16" rx="2.5" fill="#5b8fd0"/><rect x="53" y="65" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="86" y="46" width="28" height="16" rx="2.5" fill="#e7e2d8"/><rect x="86" y="65" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="119" y="46" width="28" height="16" rx="2.5" fill="#5c9a7a"/><rect x="119" y="65" width="18" height="2" rx="1" fill="#8a8a90"/><rect x="152" y="46" width="28" height="16" rx="2.5" fill="#c4517a"/><rect x="152" y="65" width="18" height="2" rx="1" fill="#8a8a90"/></svg></label><label class="tab"><input type="radio" name="switcherStyle" value="stack"><span>Stack</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="62" y="8" width="76" height="40" rx="5" fill="#3a3a3e"/><rect x="68" y="11.5" width="24" height="2.5" rx="1" fill="#8a8a90"/><rect x="54" y="17" width="92" height="40" rx="5" fill="#313135"/><rect x="60" y="20.5" width="24" height="2.5" rx="1" fill="#8a8a90"/><rect x="46" y="26" width="108" height="40" rx="5" fill="#29292c"/><rect x="52" y="29.5" width="24" height="2.5" rx="1" fill="#8a8a90"/><rect x="38" y="35" width="124" height="43" rx="6" fill="#1d1d1f" style="stroke:var(--accent)" stroke-width="2"/><rect x="44" y="45" width="112" height="28" rx="3" fill="#e98a4b"/></svg></label></div>
+        <div class="group notice" data-notice="switcherStyle" data-style="stack" role="status" hidden>
+          <div class="row"><span class="label"><span class="name" data-notice-title></span><small>They were made for smaller cards. Capture them again now, or clear them and each tab gets a sharp one when you visit it</small></span><span class="control"><span class="value" data-capture="text"></span><button class="btn" data-clear-previews>Clear previews</button><button class="btn" data-capture="button">Capture all</button></span></div>
+        </div>
         <h2>Shortcuts</h2>
-        <div class="cards">
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3 8h9M9 5l3 3-3 3"/></svg></div>
-            <div class="label"><span class="name">Open switcher / next tab</span><span class="desc">Keep holding the modifier and press the key again to move forward</span></div>
-            <div class="control"><kbd class="shortcut-key" id="shortcutForward" data-open-shortcuts title="Change on the extensions shortcuts page" role="button" tabindex="0">Alt+Q</kbd></div>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Open switcher, next tab</span></span><button class="keycaps" id="shortcutForward" data-open-shortcuts title="Change on the browser's shortcuts page"><kbd>Not set</kbd></button></div>
+          <div class="row"><span class="label"><span class="name">Previous tab</span></span><button class="keycaps" id="shortcutBackward" data-open-shortcuts title="Change on the browser's shortcuts page"><kbd>Not set</kbd></button></div>
+          <div class="row"><span class="label"><span class="name">Change shortcuts</span><small>Managed on the browser’s extension shortcuts page</small></span><button class="btn" data-open-shortcuts>Open shortcuts</button></div>
+          <div class="row" id="ctrlTabRow"><span class="label"><span class="name">Use Ctrl+Tab</span><small id="ctrlTabDesc">Replaces Chrome’s own Ctrl+Tab. Chrome only allows it through a one-time manual step</small></span><button class="btn" id="ctrlTabBtn" aria-expanded="false" aria-controls="ctrlTabSteps">Show steps</button></div>
+          <div class="steps" id="ctrlTabSteps" hidden>
+            <ol>
+              <li><button class="btn" id="ctrlTabCopy">Copy the code</button> It only changes the two shortcuts of this extension:<pre id="ctrlTabCode"></pre></li>
+              <li><button class="btn" data-open-shortcuts>Open shortcuts</button> and press <kbd>F12</kbd> there, then open the <b>Console</b> tab.</li>
+              <li>Paste the code and press <kbd>Enter</kbd>. If Chrome blocks pasting, type <code>allow pasting</code> first.</li>
+            </ol>
+            <p class="note">While holding Ctrl, <kbd>Ctrl</kbd>+<kbd>F4</kbd> closes the tab and <kbd>Ctrl</kbd>+<kbd>Esc</kbd> opens the Start menu, because the browser and Windows keep those keys. To go back, click <b>Revert</b> here later.</p>
           </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M13 8H4M7 5 4 8l3 3"/></svg></div>
-            <div class="label"><span class="name">Previous tab</span><span class="desc">Move backward through the switcher</span></div>
-            <div class="control"><kbd class="shortcut-key" id="shortcutBackward" data-open-shortcuts title="Change on the extensions shortcuts page" role="button" tabindex="0">Alt+Shift+Q</kbd></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.5h1M7 6.5h1M10 6.5h2M4.5 9.5h7"/></svg></div>
-            <div class="label"><span class="name">Change shortcuts</span><span class="desc">Browser shortcuts are managed on the extensions shortcuts page</span></div>
-            <div class="control"><button class="btn" data-open-shortcuts>Open shortcuts</button></div>
-          </div>
-        </div>
-
-        <h2>While the switcher is open</h2>
-        <div class="keys">
-          <div class="key-row"><kbd>Release Alt</kbd><span>Switch to the selected tab</span></div>
-          <div class="key-row"><kbd>Q</kbd><kbd>Tab</kbd><span>Next tab</span></div>
-          <div class="key-row"><kbd>← →</kbd><span>Move the selection</span></div>
-          <div class="key-row"><kbd>F2</kbd><span>Search tabs in this window</span></div>
-          <div class="key-row"><kbd>F4</kbd><span>Search bookmarks</span></div>
-          <div class="key-row"><kbd>Enter</kbd><span>Switch to the selected tab</span></div>
-          <div class="key-row"><kbd>Delete</kbd><span>Close the selected tab</span></div>
-          <div class="key-row"><kbd>Esc</kbd><span>Cancel</span></div>
-        </div>
-        <p class="note">Mouse: hovering a tab brightens it and shows its ✕ without changing the selection. Click to switch, click ✕ or middle-click to close, scroll the wheel to see more tabs.</p>
-
-        <h2>Style</h2>
-        <!-- Live preview of the switcher with the current style settings -->
-        <div class="preview" id="stylePreview" aria-hidden="true">
-          <div class="pv-page">
-            <div class="pv-blob b1"></div><div class="pv-blob b2"></div><div class="pv-blob b3"></div>
-            <div class="pv-lines"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div class="pv-scrim"></div>
-          <div class="pv-panel">
-            <div class="pv-cards">
-              <div class="pv-card"><div class="pv-head"><b></b><span></span></div><div class="pv-thumb t1"></div></div>
-              <div class="pv-card sel"><div class="pv-head"><b></b><span></span></div><div class="pv-thumb t2"></div></div>
-              <div class="pv-card"><div class="pv-head"><b></b><span></span></div><div class="pv-thumb t3"></div></div>
-            </div>
-            <div class="pv-caption"><span></span><i></i></div>
-            <div class="pv-hints"><b>Release</b><b>Tab</b><b>← →</b><b>F2</b><b>Esc</b></div>
+          <div class="steps" id="ctrlTabRevert" hidden>
+            <ol>
+              <li><button class="btn" data-open-shortcuts>Open shortcuts</button> and find Visual Tab Switcher.</li>
+              <li>Next to <b>Open the tab switcher / select next tab</b>, click the pencil and press <kbd>Alt</kbd>+<kbd>Q</kbd>.</li>
+              <li>Next to <b>Open the tab switcher / select previous tab</b>, click the pencil and press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd>.</li>
+            </ol>
+            <p class="note"><kbd>Ctrl</kbd>+<kbd>Tab</kbd> then switches tabs the way Chrome does again.</p>
           </div>
         </div>
-        <div class="cards">
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></div>
-            <div class="label"><span class="name">Theme</span><span class="desc">Color mode of the switcher and this page</span></div>
-            <div class="control"><div class="select"><select id="theme">
-              <option value="system">Use system setting</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 1.8C4.5 1.8 1.8 4.4 1.8 7.7c0 3 2.4 5.2 4.6 5.2 1 0 1.3-.7 1.3-1.3 0-1 .7-1.6 1.7-1.6h1.4c1.9 0 3.4-1.4 3.4-3.3 0-2.7-2.8-4.9-6.2-4.9z"/><circle cx="5" cy="7" r=".8" fill="currentColor"/><circle cx="8" cy="4.8" r=".8" fill="currentColor"/><circle cx="11" cy="6.4" r=".8" fill="currentColor"/></svg></div>
-            <div class="label"><span class="name">Accent color</span><span class="desc">Highlight around the selected tab</span></div>
-            <div class="control"><div class="select"><select id="highlightColor">
-              <option value="#3b82f6">Blue</option>
-              <option value="#0078d4">Windows blue</option>
-              <option value="#8b5cf6">Purple</option>
-              <option value="#ec4899">Pink</option>
-              <option value="#ef4444">Red</option>
-              <option value="#f59e0b">Orange</option>
-              <option value="#10b981">Green</option>
-              <option value="#14b8a6">Teal</option>
-              <option value="#e5e5e5">White</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.5h1M7 6.5h1M10 6.5h2M4.5 9.5h7"/></svg></div>
-            <div class="label"><span class="name">Show keyboard hints</span><span class="desc">The row of key hints at the bottom of the switcher, search and bookmarks</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="showHints"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 5.5h12"/></svg></div>
-            <div class="label"><span class="name">Tab title position</span><span class="desc">Show the icon and title above or below the preview</span></div>
-            <div class="control"><div class="select"><select id="tabTitleLayout">
-              <option value="header">Above preview</option>
-              <option value="footer">Below preview</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 3v10M8 3v10M11 3v10" opacity=".45"/></svg></div>
-            <div class="label"><span class="name">Translucent panel</span><span class="desc">See-through, blurred glass like Windows 11 and macOS. Uses a little more graphics power.</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="translucent"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row" id="opacityRow">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="6"/><path d="M8 2v12" /><path d="M8 4.5h4M8 7h5.5M8 9.5h5M8 12h3" opacity=".5"/></svg></div>
-            <div class="label"><span class="name">Panel opacity</span><span class="desc">How see-through the translucent panel is</span></div>
-            <div class="control">
-              <input type="range" id="panelOpacity" min="30" max="100" step="5">
-              <span class="value" id="panelOpacityValue">75%</span>
-            </div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" opacity=".5"/></svg></div>
-            <div class="label"><span class="name">Background dim</span><span class="desc">How much the page behind the switcher is darkened</span></div>
-            <div class="control"><div class="select"><select id="dim">
-              <option value="none">None</option>
-              <option value="light">Light</option>
-              <option value="medium">Medium</option>
-              <option value="strong">Strong</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 13.5V7a4.5 4.5 0 0 1 4.5-4.5h6.5"/></svg></div>
-            <div class="label"><span class="name">Corner style</span><span class="desc">How rounded the panel and cards are</span></div>
-            <div class="control"><div class="select"><select id="corners">
-              <option value="square">Square</option>
-              <option value="medium">Rounded</option>
-              <option value="round">Extra round</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2 12c2.5 0 3-8 6-8s3.5 8 6 8"/></svg></div>
-            <div class="label"><span class="name">Animations</span><span class="desc">Fade-in, hover effects and smooth scrolling. When off, the switcher appears instantly and nothing moves.</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="animations"><span class="state"></span><span class="track"></span></label></div>
-          </div>
+        <h2>Appearance</h2>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Theme</span></span><div class="seg" role="radiogroup" aria-label="Theme"><label title="System"><input type="radio" name="theme" value="system"><span>System</span></label><label title="Light"><input type="radio" name="theme" value="light"><span>Light</span></label><label title="Dark"><input type="radio" name="theme" value="dark"><span>Dark</span></label></div></div>
+          <div class="row"><span class="label"><span class="name">Accent color</span></span><div class="swatches" role="radiogroup" aria-label="Accent color"><input type="radio" name="highlightColor" value="#3b82f6" title="Blue" aria-label="Blue" style="--c:#3b82f6"><input type="radio" name="highlightColor" value="#0078d4" title="Windows blue" aria-label="Windows blue" style="--c:#0078d4"><input type="radio" name="highlightColor" value="#8b5cf6" title="Purple" aria-label="Purple" style="--c:#8b5cf6"><input type="radio" name="highlightColor" value="#ec4899" title="Pink" aria-label="Pink" style="--c:#ec4899"><input type="radio" name="highlightColor" value="#ef4444" title="Red" aria-label="Red" style="--c:#ef4444"><input type="radio" name="highlightColor" value="#f59e0b" title="Orange" aria-label="Orange" style="--c:#f59e0b"><input type="radio" name="highlightColor" value="#10b981" title="Green" aria-label="Green" style="--c:#10b981"><input type="radio" name="highlightColor" value="#14b8a6" title="Teal" aria-label="Teal" style="--c:#14b8a6"><input type="radio" name="highlightColor" value="#e5e5e5" title="White" aria-label="White" style="--c:#e5e5e5"></div></div>
+          <div class="row"><span class="label"><span class="name">Corners</span></span><div class="seg" role="radiogroup" aria-label="Corners"><label title="Square"><input type="radio" name="corners" value="square"><span><i class="corner" style="border-top-left-radius:1px"></i></span></label><label title="Rounded"><input type="radio" name="corners" value="medium"><span><i class="corner" style="border-top-left-radius:7px"></i></span></label><label title="Extra round"><input type="radio" name="corners" value="round"><span><i class="corner" style="border-top-left-radius:15px"></i></span></label></div></div>
+          <div class="row"><span class="label"><span class="name">Background dim</span></span><div class="seg" role="radiogroup" aria-label="Background dim"><label title="None"><input type="radio" name="dim" value="none"><span>None</span></label><label title="Light"><input type="radio" name="dim" value="light"><span>Light</span></label><label title="Medium"><input type="radio" name="dim" value="medium"><span>Medium</span></label><label title="Strong"><input type="radio" name="dim" value="strong"><span>Strong</span></label></div></div>
+          <div class="row"><span class="label"><span class="name">Tab title</span><small>Arc with 1 row shows it on the preview when set to above. List, Columns and Folders have no previews</small></span><div class="seg" role="radiogroup" aria-label="Tab title position"><label title="Above preview"><input type="radio" name="tabTitleLayout" value="header"><span>Above preview</span></label><label title="Below preview"><input type="radio" name="tabTitleLayout" value="footer"><span>Below preview</span></label></div></div>
+          <label class="row"><span class="label"><span class="name">Keyboard hints</span><small>Key row at the bottom of the switcher, search and bookmarks</small></span><input type="checkbox" class="toggle" role="switch" id="showHints"></label>
+          <label class="row"><span class="label"><span class="name">Translucent panel</span><small>Blurred glass, uses a little more graphics power</small></span><input type="checkbox" class="toggle" role="switch" id="translucent"></label>
+          <div class="row" id="opacityRow"><span class="label"><span class="name">Panel opacity</span><small>How see-through the translucent panel is</small></span><span class="range"><input type="range" id="panelOpacity" min="30" max="100" step="5" aria-label="Panel opacity"><output class="value" id="panelOpacityValue"></output></span></div>
+          <label class="row"><span class="label"><span class="name">Animations</span><small>Fade-in, hover effects and smooth scrolling</small></span><input type="checkbox" class="toggle" role="switch" id="animations"></label>
         </div>
-
-        <h2>Display</h2>
-        <div class="cards">
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="5" width="3.5" height="6" rx=".8"/><rect x="6.25" y="5" width="3.5" height="6" rx=".8"/><rect x="11" y="5" width="3.5" height="6" rx=".8"/></svg></div>
-            <div class="label"><span class="name">Tabs in the switcher</span><span class="desc">Most recently used, from all windows. Auto fits as many as your screen allows in one row; Auto · 2 rows and Auto · 3 rows fill 2 or 3 rows (with smaller cards). A number shows at most that many. Press F2 to find the rest.</span></div>
-            <div class="control"><div class="select"><select id="maxTabs">
-              <option value="auto">Auto</option>
-              <option value="auto2">Auto · 2 rows</option>
-              <option value="auto3">Auto · 3 rows</option>
-              <option value="4">4</option>
-              <option value="6">6</option>
-              <option value="8">8</option>
-              <option value="10">10</option>
-              <option value="12">12</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="m3.5 11 3-3 2 2 1.5-1.5 2.5 2.5"/><circle cx="10.5" cy="6" r="1"/></svg></div>
-            <div class="label"><span class="name">Show previews</span><span class="desc">Thumbnail of each tab, taken when you visit it</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="showPreviews"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg></div>
-            <div class="label"><span class="name">Refresh previews</span><span class="desc">When you come back to a tab, its preview is retaken if it's older than this. More often keeps previews more up to date, but takes more screenshots.</span></div>
-            <div class="control"><div class="select"><select id="previewRefresh">
-              <option value="10">Every 10 seconds</option>
-              <option value="30">Every 30 seconds</option>
-              <option value="60">Every minute</option>
-            </select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14l-4.5-4.5"/></svg></div>
-            <div class="label"><span class="name">Card size</span><span class="desc">Largest size of the tab cards</span></div>
-            <div class="control">
-              <input type="range" id="previewScale" min="70" max="150" step="10">
-              <span class="value" id="previewScaleValue">100%</span>
-            </div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M2.5 13.5l11-11"/></svg></div>
-            <div class="label"><span class="name">Hide internal pages</span><span class="desc">Hide chrome://, edge://, brave://, about: and similar pages</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="hideInternalPages"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M2 5.5a1 1 0 0 1 1-1h2l1-1.5h4l1 1.5h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><circle cx="8" cy="8.5" r="2.4"/></svg></div>
-            <div class="label">
-              <span class="name">Capture all previews now</span>
-              <span class="desc">Quickly shows each open tab once to take its screenshot, then puts your tabs back exactly as they were. After that, previews are kept until you use a tab and refreshed every time you do. Press any switcher shortcut to stop.</span>
-              <div class="progress" id="captureProgress" hidden><div class="progress-bar" id="captureBar"></div></div>
-            </div>
-            <div class="control">
-              <span class="value" id="captureText"></span>
-              <button class="btn" id="captureAll">Capture all</button>
-            </div>
-          </div>
+        <h2>Tabs and previews</h2>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Tabs shown</span><small id="maxTabsDesc"></small></span><span class="control"><span class="select" id="maxTabsNumberBox" hidden><select id="maxTabsNumber" aria-label="Number of tabs"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></span><div class="seg" role="radiogroup" aria-label="Tabs shown"><label title="1 row"><input type="radio" name="maxTabs" value="auto"><span>1 row</span></label><label title="2 rows"><input type="radio" name="maxTabs" value="auto2"><span>2 rows</span></label><label title="3 rows"><input type="radio" name="maxTabs" value="auto3"><span>3 rows</span></label><label title="Number"><input type="radio" name="maxTabs" value="number"><span>Number</span></label></div></span></div>
+          <div class="row"><span class="label"><span class="name">Card size</span><small>Largest size of the tab cards and the search window</small></span><span class="range"><input type="range" id="previewScale" min="70" max="150" step="10" aria-label="Card size"><output class="value" id="previewScaleValue"></output></span></div>
+          <label class="row"><span class="label"><span class="name">Show previews</span><small>Thumbnail of each tab, taken when you visit it</small></span><input type="checkbox" class="toggle" role="switch" id="showPreviews"></label>
+          <div class="row"><span class="label"><span class="name">Refresh previews</span><small>Retake when you return and the preview is older than this</small></span><div class="seg" role="radiogroup" aria-label="Refresh previews"><label title="Every 10 seconds"><input type="radio" name="previewRefresh" value="10"><span>10 s</span></label><label title="Every 30 seconds"><input type="radio" name="previewRefresh" value="30"><span>30 s</span></label><label title="Every minute"><input type="radio" name="previewRefresh" value="60"><span>1 min</span></label></div></div>
+          <label class="row"><span class="label"><span class="name">Hide internal pages</span><small>chrome://, edge://, brave://, about: and similar</small></span><input type="checkbox" class="toggle" role="switch" id="hideInternalPages"></label>
+          <div class="row"><span class="label"><span class="name">Capture all previews now</span><small>Shows each open tab once, then puts your tabs back as they were. Press any switcher shortcut to stop</small><span class="progress" data-capture="progress" hidden><span class="progress-bar" data-capture="bar"></span></span></span><span class="control"><span class="value" data-capture="text"></span><button class="btn" data-capture="button">Capture all</button></span></div>
         </div>
-
         <h2>Reset</h2>
-        <div class="cards">
-          <div class="row" id="resetRow">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3.6h3.6"/></svg></div>
-            <div class="label">
-              <span class="name">Reset extension</span>
-              <span class="desc" id="resetDesc">Go back to how it was on first install: all settings return to their defaults, saved previews are deleted and the setup opens again.</span>
-            </div>
-            <div class="control" id="resetControls">
-              <button class="btn" id="resetBtn">Reset…</button>
-            </div>
-          </div>
+        <div class="group">
+          <div class="row" id="resetRow"><span class="label"><span class="name">Reset extension</span><small id="resetDesc">Restores all defaults, deletes saved previews and opens the setup again</small></span><span class="control" id="resetControls"><button class="btn" id="resetBtn">Reset…</button></span></div>
         </div>
-      </section>
+      </div>
+      <!-- Live preview, drawn by settings.js -->
+      <aside>
+        <div class="win" data-preview="general" aria-hidden="true"></div>
+        <div class="help">
+          <h2>While the switcher is open</h2>
+          <div class="keys">
+          <div><span>Switch to the selected tab</span><kbd>Release <span data-mod>Alt</span></kbd><kbd>Enter</kbd></div>
+          <div><span>Search tabs in this window</span><kbd data-hotkey="searchHotkey">F2</kbd></div>
+          <div><span>Next tab</span><kbd data-tap id="tapKey">Q</kbd><kbd>Tab</kbd></div>
+          <div><span>Search bookmarks</span><kbd data-hotkey="bookmarksHotkey">F4</kbd></div>
+          <div><span>Move the selection</span><kbd>←</kbd><kbd>→</kbd></div>
+          <div><span>Close the selected tab</span><kbd>Delete</kbd></div>
+          </div>
+          <p class="note"><kbd>Esc</kbd> cancels. With the mouse, click to switch, and click ✕ or middle-click to close. Hovering a tab does not change the selection.</p>
+        </div>
+      </aside>
+    </section>
 
-      <!-- ===================== Tab Search ===================== -->
-      <section class="section" id="tab-search">
+    <section class="section" id="tab-search">
+      <div class="settings">
         <h1>Tab Search</h1>
-        <p class="lead">Find any open tab by its title or address.</p>
-
-        <div class="cards">
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M5 8h6"/></svg></div>
-            <div class="label"><span class="name">Search hotkey</span><span class="desc">On a page: search all windows. In the switcher (even while holding Alt): search this window.</span></div>
-            <div class="control"><div class="select"><select id="searchHotkey"></select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 5.5h13"/></svg></div>
-            <div class="label"><span class="name">Use the hotkey on web pages</span><span class="desc">When off, the hotkey only works inside the switcher</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="directSearch"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></div>
-            <div class="label"><span class="name">Global search shortcut</span><span class="desc">Optional browser shortcut that also works when the address bar has focus</span></div>
-            <div class="control"><kbd class="shortcut-key" id="shortcutSearch" data-open-shortcuts title="Change on the extensions shortcuts page" role="button" tabindex="0">Not set</kbd><button class="btn" data-open-shortcuts>Change</button></div>
-          </div>
+        <p class="lead">Find any open tab by its title or address</p>
+        <h2>Search style</h2>
+        <div class="styles" role="radiogroup" aria-label="Search style"><label class="tab"><input type="radio" name="searchStyle" value="classic"><span>Classic</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="26" y="10" width="148" height="64" rx="7" fill="#1d1d1f"/><rect x="34" y="16" width="132" height="9" rx="3" fill="#3a3a40"/><rect x="34" y="30" width="30" height="16" rx="2.5" fill="#e7e2d8"/><rect x="68" y="30" width="30" height="16" rx="2.5" fill="#e98a4b"/><rect x="102" y="30" width="30" height="16" rx="2.5" fill="#5c9a7a"/><rect x="136" y="30" width="30" height="16" rx="2.5" fill="#5b8fd0"/><rect x="34" y="51" width="30" height="16" rx="2.5" fill="#5b8fd0"/><rect x="68" y="51" width="30" height="16" rx="2.5" fill="#c4517a"/><rect x="102" y="51" width="30" height="16" rx="2.5" fill="#e7e2d8"/><rect x="136" y="51" width="30" height="16" rx="2.5" fill="#e98a4b"/><rect x="66" y="28" width="34" height="20" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg></label><label class="tab"><input type="radio" name="searchStyle" value="split"><span>Split</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="20" y="8" width="160" height="68" rx="7" fill="#1d1d1f"/><rect x="28" y="14" width="50" height="4" rx="2" fill="#dcdce0"/><rect x="20" y="23" width="160" height="1" rx="0" fill="#3a3a40"/><rect x="24" y="27" width="56" height="12" rx="2.5" style="fill:color-mix(in srgb,var(--accent) 45%,transparent)"/><rect x="28" y="30" width="6" height="6" rx="1.5" fill="#e98a4b"/><rect x="38" y="31" width="32" height="3" rx="2" fill="#6c6c73"/><rect x="28" y="43" width="6" height="6" rx="1.5" fill="#5c9a7a"/><rect x="38" y="44" width="26" height="3" rx="2" fill="#6c6c73"/><rect x="28" y="56" width="6" height="6" rx="1.5" fill="#5b8fd0"/><rect x="38" y="57" width="34" height="3" rx="2" fill="#6c6c73"/><rect x="88" y="29" width="84" height="36" rx="3" fill="#e98a4b"/><rect x="88" y="69" width="40" height="3" rx="2" fill="#6c6c73"/></svg></label><label class="tab"><input type="radio" name="searchStyle" value="list"><span>List</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="44" y="6" width="112" height="72" rx="7" fill="#1d1d1f"/><rect x="52" y="12" width="44" height="4" rx="2" fill="#dcdce0"/><rect x="44" y="20" width="112" height="1" rx="0" fill="#3a3a40"/><rect x="52" y="25" width="22" height="2.5" rx="2" fill="#55555b"/><rect x="48" y="30" width="104" height="11" rx="2.5" style="fill:color-mix(in srgb,var(--accent) 45%,transparent)"/><rect x="52" y="33" width="6" height="6" rx="1.5" fill="#e98a4b"/><rect x="62" y="34.5" width="48" height="3" rx="2" fill="#6c6c73"/><rect x="52" y="45" width="6" height="6" rx="1.5" fill="#5c9a7a"/><rect x="62" y="46.5" width="40" height="3" rx="2" fill="#6c6c73"/><rect x="52" y="56" width="22" height="2.5" rx="2" fill="#55555b"/><rect x="52" y="64" width="6" height="6" rx="1.5" fill="#5b8fd0"/><rect x="62" y="65.5" width="54" height="3" rx="2" fill="#6c6c73"/></svg></label></div>
+        <div class="group notice" data-notice="searchStyle" data-style="split" role="status" hidden>
+          <div class="row"><span class="label"><span class="name" data-notice-title></span><small>They were made for smaller cards. Capture them again now, or clear them and each tab gets a sharp one when you visit it</small></span><span class="control"><span class="value" data-capture="text"></span><button class="btn" data-clear-previews>Clear previews</button><button class="btn" data-capture="button">Capture all</button></span></div>
         </div>
-        <p class="note">Tip: you can also just start typing while the switcher is open. Every word must appear in the title or the address.</p>
-      </section>
+        <h2>Appearance</h2>
+        <div class="group" data-look="search">
+          <div class="row"><span class="label"><span class="name">Look</span><small>Custom changes only tab search</small></span><div class="seg" role="radiogroup" aria-label="Look"><label><input type="radio" name="searchCustom" value="false"><span>Same as Tab Switcher</span></label><label><input type="radio" name="searchCustom" value="true"><span>Custom</span></label></div></div>
+        </div>
+        <h2>Previews</h2>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Capture all previews now</span><small>Shows each open tab once, then puts your tabs back as they were. Press any switcher shortcut to stop</small><span class="progress" data-capture="progress" hidden><span class="progress-bar" data-capture="bar"></span></span></span><span class="control"><span class="value" data-capture="text"></span><button class="btn" data-capture="button">Capture all</button></span></div>
+        </div>
+        <h2>Shortcuts</h2>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Search hotkey</span><small>On a page it searches all windows, in the switcher only this window</small></span><span class="select"><select id="searchHotkey" aria-label="Search hotkey"></select></span></div>
+          <label class="row"><span class="label"><span class="name">Use the hotkey on web pages</span><small>When off, the hotkey only works inside the switcher</small></span><input type="checkbox" class="toggle" role="switch" id="directSearch"></label>
+          <div class="row"><span class="label"><span class="name">Global search shortcut</span><small>Optional, also works when the address bar has focus</small></span><span class="control"><button class="keycaps" id="shortcutSearch" data-open-shortcuts title="Change on the browser's shortcuts page"><kbd>Not set</kbd></button><button class="btn" data-open-shortcuts>Change</button></span></div>
+        </div>
+      </div>
+      <!-- Live preview, drawn by settings.js -->
+      <aside>
+        <div class="win" data-preview="tab-search" aria-hidden="true"></div>
+        <div class="help">
+          <h2>While searching tabs</h2>
+          <div class="keys">
+          <div><span>Move the selection</span><kbd data-classic="searchStyle">←</kbd><kbd>↑</kbd><kbd data-classic="searchStyle">→</kbd><kbd>↓</kbd></div>
+          <div><span>Search bookmarks instead</span><kbd data-hotkey="bookmarksHotkey">F4</kbd></div>
+          <div><span>Open the selected tab</span><kbd>Enter</kbd></div>
+          <div><span>Close</span><kbd>Esc</kbd></div>
+          </div>
+          <p class="note">You can also start typing while the switcher is open. Every word must appear in the title or the address.</p>
+        </div>
+      </aside>
+    </section>
 
-      <!-- ===================== Bookmark Search ===================== -->
-      <section class="section" id="bookmark-search">
+    <section class="section" id="bookmark-search">
+      <div class="settings">
         <h1>Bookmark Search</h1>
-        <p class="lead">Open any bookmark without digging through folders.</p>
-
-        <div class="cards">
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M5 8h6"/></svg></div>
-            <div class="label"><span class="name">Bookmark hotkey</span><span class="desc">Opens bookmark search; inside the switcher it switches to bookmarks</span></div>
-            <div class="control"><div class="select"><select id="bookmarksHotkey"></select></div></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 5.5h13"/></svg></div>
-            <div class="label"><span class="name">Use the hotkey on web pages</span><span class="desc">When off, the hotkey only works inside the switcher</span></div>
-            <div class="control"><label class="switch"><input type="checkbox" id="directBookmarks"><span class="state"></span><span class="track"></span></label></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></div>
-            <div class="label"><span class="name">Global bookmark shortcut</span><span class="desc">Optional browser shortcut that also works when the address bar has focus</span></div>
-            <div class="control"><kbd class="shortcut-key" id="shortcutBookmarks" data-open-shortcuts title="Change on the extensions shortcuts page" role="button" tabindex="0">Not set</kbd><button class="btn" data-open-shortcuts>Change</button></div>
-          </div>
-          <div class="row">
-            <div class="row-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.5l1.5 1.5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/></svg></div>
-            <div class="label"><span class="name">Folders</span><span class="desc">Bookmarks appear in the same order as your bookmark bar, and folders are cards you can open with Enter. Type the start of a folder name and press <kbd>Tab</kbd> to complete it (<kbd>/wo</kbd> → <kbd>/Work/</kbd>). <kbd>/Work/report</kbd> searches inside a folder.</span></div>
-          </div>
+        <p class="lead">Open any bookmark without digging through folders</p>
+        <h2>Bookmark style</h2>
+        <div class="styles" role="radiogroup" aria-label="Bookmark style"><label class="tab"><input type="radio" name="bookmarkStyle" value="classic"><span>Classic</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="26" y="10" width="148" height="64" rx="7" fill="#1d1d1f"/><rect x="34" y="16" width="132" height="9" rx="3" fill="#3a3a40"/><rect x="34" y="30" width="30" height="16" rx="2.5" fill="#2c2c30"/><path d="M43 34h4l1.500 1.500h6v6h-11.500z" fill="#d9b25f"/><rect x="68" y="30" width="30" height="16" rx="2.5" fill="#2c2c30"/><rect x="79" y="34" width="8" height="8" rx="2" fill="#5c9a7a"/><rect x="102" y="30" width="30" height="16" rx="2.5" fill="#2c2c30"/><path d="M111 34h4l1.500 1.500h6v6h-11.500z" fill="#d9b25f"/><rect x="136" y="30" width="30" height="16" rx="2.5" fill="#2c2c30"/><path d="M145 34h4l1.500 1.500h6v6h-11.500z" fill="#d9b25f"/><rect x="34" y="51" width="30" height="16" rx="2.5" fill="#2c2c30"/><rect x="45" y="55" width="8" height="8" rx="2" fill="#5c9a7a"/><rect x="68" y="51" width="30" height="16" rx="2.5" fill="#2c2c30"/><path d="M77 55h4l1.500 1.500h6v6h-11.500z" fill="#d9b25f"/><rect x="102" y="51" width="30" height="16" rx="2.5" fill="#2c2c30"/><path d="M111 55h4l1.500 1.500h6v6h-11.500z" fill="#d9b25f"/><rect x="136" y="51" width="30" height="16" rx="2.5" fill="#2c2c30"/><rect x="147" y="55" width="8" height="8" rx="2" fill="#e98a4b"/><rect x="32" y="28" width="34" height="20" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg></label><label class="tab"><input type="radio" name="bookmarkStyle" value="columns"><span>Columns</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="16" y="8" width="168" height="68" rx="7" fill="#1d1d1f"/><rect x="24" y="14" width="50" height="4" rx="2" fill="#dcdce0"/><rect x="16" y="22" width="168" height="1" rx="0" fill="#3a3a40"/><rect x="72" y="23" width="1" height="53" rx="0" fill="#3a3a40"/><rect x="128" y="23" width="1" height="53" rx="0" fill="#3a3a40"/><rect x="20" y="26" width="48" height="11" rx="2.5" fill="#38383d"/><rect x="76" y="26" width="48" height="11" rx="2.5" style="fill:color-mix(in srgb,var(--accent) 45%,transparent)"/><path d="M24 28h3l1 1.200h4v5.300h-8z" fill="#d9b25f"/><rect x="36" y="30" width="20" height="3" rx="2" fill="#6c6c73"/><path d="M24 41h3l1 1.200h4v5.300h-8z" fill="#d9b25f"/><rect x="36" y="43" width="24" height="3" rx="2" fill="#6c6c73"/><rect x="24" y="54" width="7" height="7" rx="1.5" fill="#e98a4b"/><rect x="36" y="56" width="18" height="3" rx="2" fill="#6c6c73"/><path d="M80 28h3l1 1.200h4v5.300h-8z" fill="#d9b25f"/><rect x="92" y="30" width="22" height="3" rx="2" fill="#6c6c73"/><rect x="80" y="41" width="7" height="7" rx="1.5" fill="#5b8fd0"/><rect x="92" y="43" width="26" height="3" rx="2" fill="#6c6c73"/><rect x="80" y="54" width="7" height="7" rx="1.5" fill="#5c9a7a"/><rect x="92" y="56" width="20" height="3" rx="2" fill="#6c6c73"/><rect x="136" y="28" width="7" height="7" rx="1.5" fill="#5c9a7a"/><rect x="148" y="30" width="24" height="3" rx="2" fill="#6c6c73"/><rect x="136" y="41" width="7" height="7" rx="1.5" fill="#c4517a"/><rect x="148" y="43" width="28" height="3" rx="2" fill="#6c6c73"/></svg></label><label class="tab"><input type="radio" name="bookmarkStyle" value="folders"><span>Folders</span><svg class="pic" viewBox="0 0 200 84" aria-hidden="true"><rect width="200" height="84" fill="#34506e"/><path d="M0 60 60 30l50 30 40-22 50 30v16H0z" fill="#27405b"/><rect x="44" y="6" width="112" height="72" rx="7" fill="#1d1d1f"/><rect x="52" y="12" width="44" height="4" rx="2" fill="#dcdce0"/><rect x="44" y="20" width="112" height="1" rx="0" fill="#3a3a40"/><path d="M52 23h3l1 1.200h4v5.300h-8z" fill="#d9b25f"/><rect x="64" y="25" width="34" height="2.5" rx="2" fill="#55555b"/><rect x="48" y="31" width="104" height="11" rx="2.5" style="fill:color-mix(in srgb,var(--accent) 45%,transparent)"/><rect x="52" y="34" width="6" height="6" rx="1.5" fill="#5c9a7a"/><rect x="62" y="35.5" width="48" height="3" rx="2" fill="#6c6c73"/><rect x="52" y="45" width="6" height="6" rx="1.5" fill="#c4517a"/><rect x="62" y="46.5" width="40" height="3" rx="2" fill="#6c6c73"/><path d="M52 54h3l1 1.200h4v5.300h-8z" fill="#d9b25f"/><rect x="64" y="56" width="28" height="2.5" rx="2" fill="#55555b"/><rect x="52" y="65" width="6" height="6" rx="1.5" fill="#5b8fd0"/><rect x="62" y="66.5" width="54" height="3" rx="2" fill="#6c6c73"/></svg></label></div>
+        <h2>Appearance</h2>
+        <div class="group" data-look="bookmark">
+          <div class="row"><span class="label"><span class="name">Look</span><small>Custom changes only bookmark search</small></span><div class="seg" role="radiogroup" aria-label="Look"><label><input type="radio" name="bookmarkCustom" value="false"><span>Same as Tab Switcher</span></label><label><input type="radio" name="bookmarkCustom" value="true"><span>Custom</span></label></div></div>
         </div>
-      </section>
-
-    </div>
+        <h2>Shortcuts</h2>
+        <div class="group">
+          <div class="row"><span class="label"><span class="name">Bookmark hotkey</span><small>Opens bookmark search, or switches to bookmarks inside the switcher</small></span><span class="select"><select id="bookmarksHotkey" aria-label="Bookmark hotkey"></select></span></div>
+          <label class="row"><span class="label"><span class="name">Use the hotkey on web pages</span><small>When off, the hotkey only works inside the switcher</small></span><input type="checkbox" class="toggle" role="switch" id="directBookmarks"></label>
+          <div class="row"><span class="label"><span class="name">Global bookmark shortcut</span><small>Optional, also works when the address bar has focus</small></span><span class="control"><button class="keycaps" id="shortcutBookmarks" data-open-shortcuts title="Change on the browser's shortcuts page"><kbd>Not set</kbd></button><button class="btn" data-open-shortcuts>Change</button></span></div>
+        </div>
+      </div>
+      <!-- Live preview, drawn by settings.js -->
+      <aside>
+        <div class="win" data-preview="bookmark-search" aria-hidden="true"></div>
+        <div class="help">
+          <h2>Folders</h2>
+          <div class="keys one">
+          <div><span>Complete a folder name</span><code>/wo</code><kbd>Tab</kbd><code>/Work/</code></div>
+          <div><span>Search inside a folder</span><code>/Work/report</code></div>
+          <div><span>Open the selected folder</span><kbd data-columns>→</kbd><kbd>Enter</kbd></div>
+          <div data-columns><span>Back to the parent folder</span><kbd>←</kbd></div>
+          </div>
+          <p class="note">Bookmarks appear in the same order as your bookmark bar, and folders are entries you can open.</p>
+        </div>
+      </aside>
+    </section>
   </main>
+  <dialog id="lowDialog" aria-labelledby="lowTitle">
+    <h2 id="lowTitle"></h2>
+    <p><span id="lowStyle"></span> shows previews large, and the ones you have were saved for small cards, so they will look blurry.</p>
+    <p><b>Recapture all</b> opens each of your tabs once, takes a sharp picture and brings you back here.</p>
+    <p><b>Clear old ones</b> deletes them. Each tab gets a sharp one when you go to it yourself.</p>
+    <form method="dialog"><button class="btn" value="">Not now</button><button class="btn" value="clear">Clear old ones</button><button class="btn primary" value="capture" autofocus>Recapture all</button></form>
+  </dialog>
 
   <script src="settings.js"></script>
   <!-- The switcher itself, so Alt+Q / F2 / F4 also work on this page -->

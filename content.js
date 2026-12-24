@@ -12,7 +12,7 @@
   try { if (typeof window.__vtsDestroy === 'function') window.__vtsDestroy(); } catch (_) {}
 
   const SETTINGS_KEY = 'tabSwitcherSettings';
-  const hot = { searchHotkey: 'F2', bookmarksHotkey: 'F4', directSearch: true, directBookmarks: true };
+  const hot = { searchHotkey: 'F2', bookmarksHotkey: 'F4', directSearch: true, directBookmarks: true, modifier: 'Alt' };
   const mods = { alt: false, ctrl: false, meta: false, lastUp: 0 };
 
   let settingsPromise = null;
@@ -35,7 +35,7 @@
   function applyHotkeys(raw) {
     const r = raw || {};
     // Start from the defaults, so a reset (settings removed) takes effect too.
-    Object.assign(hot, { searchHotkey: 'F2', bookmarksHotkey: 'F4', directSearch: true, directBookmarks: true });
+    Object.assign(hot, { searchHotkey: 'F2', bookmarksHotkey: 'F4', directSearch: true, directBookmarks: true, modifier: r.modifier === 'Control' ? 'Control' : 'Alt' });
     for (const k of ['searchHotkey', 'bookmarksHotkey']) {
       if (typeof r[k] === 'string' && r[k] && r[k] !== 'custom') hot[k] = r[k];
     }
@@ -94,6 +94,10 @@
         if (ui) ui.applyShots(msg.shots || {});
         sendResponse({ ok: true });
         return false;
+      case 'close':
+        if (ui) ui.onBlur();
+        sendResponse({ ok: true });
+        return false;
       case 'openSearch':
       case 'openBookmarks':
         loadUI().then(u => u.openDirect(msg.action === 'openBookmarks' ? 'bookmarks' : 'search'))
@@ -113,10 +117,10 @@
     if (typeof e.key !== 'string') return; // e.g. autofill's synthetic keydown
     if (ui && ui.visible) { ui.onKeyDown(e); return; }
 
-    if (e.key === 'Alt') {
+    if (e.key === hot.modifier) {
       if (e.repeat || !e.isTrusted) return;
       if (!alive()) { destroy(); return; }
-      loadUI(); // Alt is usually followed by Q: have the switcher ready
+      loadUI(); // usually followed by Q (or Tab): have the switcher ready
       // …and let the background take a fresh screenshot of this tab before it's covered.
       if (Date.now() - lastPrepare > 1500) { lastPrepare = Date.now(); send({ action: 'prepare' }); }
       return;
@@ -149,6 +153,11 @@
     if (ui) ui.onBlur();
   }
 
+  // Leaving the page: otherwise it could still be open when you come back with the Back button.
+  function onPageHide() {
+    if (ui) ui.onBlur();
+  }
+
   function onVisibility() {
     if (ui) ui.onVisibility();
   }
@@ -165,6 +174,7 @@
     [window, 'keypress', onKeyPress, true],
     [window, 'blur', onBlur, false],
     [window, 'resize', onResize, false],
+    [window, 'pagehide', onPageHide, false],
     [document, 'visibilitychange', onVisibility, false]
   ];
 

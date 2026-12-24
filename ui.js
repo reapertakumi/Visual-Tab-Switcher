@@ -16,6 +16,9 @@ export function createUI(env) {
     showPreviews: true,
     showHints: true,
     maxTabs: 'auto',        // 'auto' | 'auto2' | 'auto3' (rows) | a number
+    switcherStyle: 'classic', // 'classic' | 'arc' | 'stack' (Alt+Q)
+    searchStyle: 'classic',   // 'classic' | 'split' | 'list'
+    bookmarkStyle: 'classic', // 'classic' | 'columns' | 'folders'
     previewScale: 100,
     // Style
     translucent: false,     // see-through blurred panel (acrylic / vibrancy)
@@ -55,11 +58,40 @@ export function createUI(env) {
     hintsH: 45,       // keyboard hints row
     fade: 36          // edge fade (only if the window is resized while open)
   };
+  // What Arc changes. It has no caption, and no search box in the way.
+  const ARC = { ...L, searchH: 0, captionH: 0, gap: 4, panelPad: 12, cardPad: 6, headH: 20, headGap: 6 };
+  const ARC_OVER = { ...ARC, gap: 12, panelPad: 14, cardPad: 0, headH: 0, headGap: 0 }; // titles on the previews
+  const STACK = { width: 560, peek: 36, depth: 5, tabs: 12 }; // front card, visible strip of each card behind
+  // Search styles made of rows instead of cards.
+  const FLAT = ['split', 'list', 'columns', 'folders'];
+  const FLAT_WIDTH = { split: 1040, list: 640, columns: 1000, folders: 640 };
+  const LINE_H = 44;     // one row (Columns: 38)
+  const SIDE_LIMIT = 150; // most rows in the columns next to the current one
   const CARD_SIZE = 220; // card width at 100% "Card size"
   const MAX_CARDS = 9;   // never more than this many per row
   const MAX_ROWS = 6;    // rows in the search / bookmarks grid
 
-  let settings = { ...DEFAULTS };
+  // What tab search and bookmark search can have their own version of ("search_corners", …).
+  const LOOK = ['highlightColor', 'corners', 'dim', 'translucent', 'panelOpacity', 'previewScale'];
+  let settings = { ...DEFAULTS }; // the current mode's settings
+  let looks = { tabs: settings, search: settings, bookmarks: settings };
+
+  // The switcher, tab search and bookmark search each have their own style.
+  function styleNow() {
+    return S.mode === 'tabs' ? settings.switcherStyle : S.mode === 'search' ? settings.searchStyle : settings.bookmarkStyle;
+  }
+
+  const isFlat = () => FLAT.includes(styleNow());
+
+  // Arc with one row and "Tab title: above" puts the titles on the previews.
+  function titlesOver() {
+    return styleNow() === 'arc' && tabRows() === 1 && settings.tabTitleLayout !== 'footer';
+  }
+
+  function metrics() {
+    if (styleNow() !== 'arc') return L;
+    return titlesOver() ? ARC_OVER : ARC;
+  }
 
   const S = {
     visible: false,
@@ -75,13 +107,17 @@ export function createUI(env) {
     total: 0,
     selected: 0,
     savedSelection: 0,
+    dirId: null,       // bookmark folder opened by key or click (its name alone can be ambiguous)
+    dirPath: '',       // the search text that stands for it
     busy: false
   };
   const mods = env.mods; // modifier state, tracked by content.js
   const shotCache = new Map();
   const shotRequested = new Set();
+  const largeCache = new Map(); // sharp previews for Split and Stack, the last few
   let cards = new Map();
   let ui = null;
+  let sheet = null; // parsed once per page, reused every time the switcher opens
   let prevFocus = null;
 
   // -------------------------------------------------------------------------
@@ -91,6 +127,16 @@ export function createUI(env) {
   const send = env.send;
 
   function applySettings(raw) {
+    const own = prefix => {
+      const r = { ...raw };
+      if (r[prefix + 'Custom']) for (const k of LOOK) if (r[`${prefix}_${k}`] !== undefined) r[k] = r[`${prefix}_${k}`];
+      return normalize(r);
+    };
+    looks = { tabs: normalize(raw), search: own('search'), bookmarks: own('bookmark') };
+    settings = looks[S.mode];
+  }
+
+  function normalize(raw) {
     const s = { ...DEFAULTS, ...(raw || {}) };
     if (raw && raw.accentColor && ACCENT_NAMES[raw.accentColor]) s.highlightColor = ACCENT_NAMES[raw.accentColor];
     if (!/^#[0-9a-f]{6}$/i.test(s.highlightColor)) s.highlightColor = DEFAULTS.highlightColor;
@@ -98,9 +144,12 @@ export function createUI(env) {
     s.panelOpacity = Math.min(100, Math.max(30, Number(s.panelOpacity) || 75));
     if (!['none', 'light', 'medium', 'strong'].includes(s.dim)) s.dim = 'medium';
     if (!['square', 'medium', 'round'].includes(s.corners)) s.corners = 'medium';
+    if (!['classic', 'arc', 'stack'].includes(s.switcherStyle)) s.switcherStyle = 'classic';
+    if (!['classic', 'split', 'list'].includes(s.searchStyle)) s.searchStyle = 'classic';
+    if (!['classic', 'columns', 'folders'].includes(s.bookmarkStyle)) s.bookmarkStyle = 'classic';
     if (typeof s.searchHotkey !== 'string' || !s.searchHotkey || s.searchHotkey === 'custom') s.searchHotkey = DEFAULTS.searchHotkey;
     if (typeof s.bookmarksHotkey !== 'string' || !s.bookmarksHotkey || s.bookmarksHotkey === 'custom') s.bookmarksHotkey = DEFAULTS.bookmarksHotkey;
-    settings = s;
+    return s;
   }
 
   const settingsReady = env.settingsReady.then(applySettings);
@@ -119,7 +168,7 @@ export function createUI(env) {
 
     // Tapped and released before we could draw: switch straight away (quick Alt+Q tap).
     if (!held && Date.now() - mods.lastUp < TAP_WINDOW_MS && tabs.length > 1) {
-      const target = back ? tabs[tabs.length - 1] : tabs[1];
+      const target = back ? tabs[Math.min(tabs.length, tabLimit()) - 1] : tabs[1];
       send({ action: 'activateTab', tabId: target.id, windowId: target.windowId });
       return false;
     }
@@ -158,15 +207,27 @@ export function createUI(env) {
     }
   }
 
+  // "Tabs shown" as a number limits the Alt+Q switcher only, never the search.
+  const tabLimit = () => parseInt(settings.maxTabs, 10) || Infinity;
+
   // Previews are kept briefly after closing (instant re-open), then freed so
   // tabs that aren't using the switcher don't hold on to images.
   let releaseTimer = 0;
+
+  // Never left open: closes after a minute without a key press or the mouse.
+  const IDLE_CLOSE_MS = 60000;
+  let idleTimer = 0;
+  function keepOpen() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => hide(), IDLE_CLOSE_MS);
+  }
 
   function show(mode, held) {
     if (!document.documentElement) return;
     clearTimeout(releaseTimer);
     cards = new Map();
     shotRequested.clear();
+    largeCache.clear();
     S.multiWindow = S.tabs.some(t => t.windowId !== S.currentWindowId);
     buildUI();
     S.visible = true;
@@ -175,11 +236,14 @@ export function createUI(env) {
     S.savedSelection = S.selected;
     prevFocus = deepActiveElement();
     setMode(mode, { initial: true });
-    send({ action: 'overlayState', visible: true });
+    keepOpen();
+    if (document.hidden) { hide({ restoreFocus: false }); return; } // you left while it was opening
+    send({ action: 'overlayState', visible: true }).then(r => { if (r && r.close) hide({ restoreFocus: false }); });
   }
 
   function hide({ restoreFocus = true } = {}) {
     if (!S.visible) return;
+    clearTimeout(idleTimer);
     S.visible = false;
     S.held = false;
     S.mode = 'tabs';
@@ -188,6 +252,9 @@ export function createUI(env) {
     cards = new Map();
     if (ui) ui.host.remove();
     ui = null;
+    clearTimeout(paneTimer);
+    clearTimeout(fetchTimer);
+    largeCache.clear();
     if (restoreFocus && prevFocus && prevFocus.isConnected && prevFocus.focus) {
       try { prevFocus.focus({ preventScroll: true }); } catch (_) {}
     }
@@ -215,9 +282,15 @@ export function createUI(env) {
     if (mode !== 'tabs') S.held = false;
 
     S.mode = mode;
+    settings = looks[mode];
+    applyLook();
     S.query = text;
+    S.dirId = null;
     ui.input.value = text;
     ui.panel.classList.toggle('searching', mode !== 'tabs');
+    for (const name of ['arc', 'stack', ...FLAT]) ui.overlay.classList.toggle('style-' + name, styleNow() === name);
+    ui.overlay.classList.toggle('titles-over', titlesOver());
+    ui.overlay.classList.toggle('flat', isFlat());
     ui.input.placeholder = mode === 'bookmarks'
       ? 'Search bookmarks   ·   type a folder name, Tab to open it'
       : (S.scope === 'all' ? 'Search tabs in all windows' : 'Search tabs in this window');
@@ -399,9 +472,10 @@ export function createUI(env) {
     const q = bookmarkQuery();
     if (!q.partial) return null;
     const p = q.partial.toLowerCase();
-    const folder = S.bookmarks.find(b =>
+    const dir = S.dirId && currentDir(q);
+    const folder = (dir ? insideOf(dir) : S.bookmarks).find(b =>
       b.folder && b.title.toLowerCase().startsWith(p) &&
-      (!q.parents.length || matchChain(chainOf(b), q.parents) !== -1));
+      (dir || !q.parents.length || matchChain(chainOf(b), q.parents) !== -1));
     if (!folder) return null;
     const raw = S.query;
     const value = q.slash
@@ -410,13 +484,82 @@ export function createUI(env) {
     return { folder, value, ghost: folder.title.slice(q.partial.length) + '/' };
   }
 
-  function acceptCompletion(c) {
-    S.query = c.value;
+  function setQuery(value, dirId) {
+    S.query = value;
+    S.dirId = dirId;
+    S.dirPath = value;
     S.selected = 0;
     ui.strip.scrollTop = 0;
-    ui.input.value = c.value;
-    ui.input.setSelectionRange(c.value.length, c.value.length);
+    ui.input.value = value;
+    ui.input.focus({ preventScroll: true });
+    ui.input.setSelectionRange(value.length, value.length);
     refresh();
+  }
+
+  function acceptCompletion(c) {
+    setQuery(c.value, c.folder.id);
+  }
+
+  // Open a bookmark folder: the search becomes "/Bookmarks bar/Work/". No folder: back to the start.
+  function openFolder(folder) {
+    if (folder) setQuery('/' + [...(folder.segs || []), folder.title].join('/') + '/', folder.id);
+    else setQuery('', null);
+  }
+
+  // Columns: the folder whose contents are in the current column, or null at the start.
+  function currentDir(q) {
+    if (!q.folders.length || !q.browsing) return null;
+    const folders = (S.bookmarks || []).filter(b => b.folder);
+    if (S.dirId) return folders.find(b => b.id === S.dirId) || null;
+    const last = q.folders[q.folders.length - 1];
+    const before = q.folders.slice(0, -1);
+    const found = folders.filter(b => segMatch(b.title.toLowerCase(), last) && (!before.length || matchChain(chainOf(b), before) !== -1));
+    return found.find(b => chainOf(b).join('/') === before.join('/')) || found[0] || null;
+  }
+
+  const childrenOf = folder => (S.bookmarks || []).filter(b => 'f' + b.parent === folder.id);
+
+  // Everything in a folder and its subfolders. (In S.bookmarks a folder always comes before its contents.)
+  function insideOf(dir) {
+    const ids = new Set([dir.id]);
+    return S.bookmarks.filter(b => ids.has('f' + b.parent) && (!b.folder || ids.add(b.id)));
+  }
+
+  // The folder containing `dir`, or null when that is the starting view.
+  function parentDir(dir) {
+    if (dir.parent === S.barId) return null;
+    return (S.bookmarks || []).find(b => b.id === 'f' + dir.parent) || null;
+  }
+
+  // Columns, ←: back to the parent folder, with the folder you came from selected.
+  function leaveFolder() {
+    const dir = currentDir(bookmarkQuery());
+    if (!dir) return;
+    openFolder(parentDir(dir));
+    S.selected = Math.max(0, S.items.indexOf(dir));
+    updateSelection(false);
+  }
+
+  // List and Folders: items of the same window / folder together. The group
+  // with the best match comes first, so Enter still opens the best match.
+  const groupOf = item => S.mode === 'bookmarks' ? item.path || '' : item.windowId;
+
+  function grouped(list) {
+    const groups = new Map();
+    for (const item of list) {
+      const key = groupOf(item);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+    return [...groups.values()].flat();
+  }
+
+  function groupHeading(item) {
+    const h = el('div', 'group');
+    h.setAttribute('role', 'presentation');
+    if (S.mode === 'bookmarks') h.append(svg(ICON_FOLDER, 14, 1.2), item.path ? item.path.split(' / ').join(' › ') : 'More folders');
+    else h.append(item.windowId === S.currentWindowId ? 'This window' : item.win ? `Window ${item.win}` : 'Other window');
+    return h;
   }
 
   function updateGhost() {
@@ -437,6 +580,9 @@ export function createUI(env) {
       const q = bookmarkQuery();
       const all = S.bookmarks || [];
       if (!q.slash && !q.terms.length) return barView(all);
+      const dir = S.dirId || styleNow() === 'columns' ? currentDir(q) : null;
+      if (dir && !q.terms.length) return childrenOf(dir);
+      if (dir && S.dirId) return rank(insideOf(dir), q.terms);
       if (q.folders.length && q.browsing && !q.terms.length) {
         // Inside a folder: its direct contents, in bookmark order.
         const last = q.folders[q.folders.length - 1];
@@ -477,20 +623,58 @@ export function createUI(env) {
   //    title caption below always has room).
   // 5. Search (F2) and bookmarks (F4) use a grid instead: as many rows of
   //    the same cards as fit the screen height.
-  // 6. "Auto · 2 rows" / "Auto · 3 rows" (Settings → Tabs in the switcher):
+  // 6. "2 rows" / "3 rows" (Settings → Tabs shown):
   //    the Alt+Q switcher becomes a 2- or 3-row grid. Cards shrink so that
   //    many rows fit the screen height; each row holds as many as fit across.
 
-  // Rows for the Alt+Q switcher, from the "Tabs in the switcher" setting.
+  // Rows for the Alt+Q switcher, from the "Tabs shown" setting.
   function tabRows() {
     return settings.maxTabs === 'auto3' ? 3 : settings.maxTabs === 'auto2' ? 2 : 1;
   }
 
+  // Stack: one big card in front, title bars of the next tabs behind it.
+  function measureStack(vw, vh, margin, scale) {
+    const aspect = Math.min(0.75, Math.max(0.5, vh / Math.max(1, vw)));
+    const pad = L.cardPad;
+    const room = vh - 2 * margin - (STACK.depth + 1) * STACK.peek - pad - (settings.showHints ? L.hintsH + 16 : 0);
+    let w = Math.min(STACK.width * scale, vw - 2 * margin, room / aspect + 2 * pad);
+    w = Math.floor(Math.max(200, w));
+    const thumbH = Math.round((w - 2 * pad) * aspect);
+    return { w, thumbH, cardH: STACK.peek + thumbH + pad, capacity: STACK.tabs, rows: 1, availW: w };
+  }
+
+  // Split, List, Columns and Folders: a search box on top of rows.
+  function measureFlat(vw, vh, margin, scale) {
+    const style = styleNow();
+    const aspect = Math.min(0.75, Math.max(0.5, vh / Math.max(1, vw)));
+    const availW = vw - 2 * margin;
+    const chromeH = 58 + (settings.showHints ? L.hintsH : 0); // borders + search box + hints
+    const availH = vh - 2 * margin - chromeH;
+    let w = Math.min(FLAT_WIDTH[style] * scale, availW);
+    let bodyH = Math.min(380 * Math.max(1, scale), availH);
+    let thumbH = 0;
+    let narrow = w < 700; // no room for everything side by side
+    if (style === 'split' && !narrow) {
+      const list = 0.385;     // share of the width for the list
+      const around = 100;     // title and padding around the large preview
+      w = Math.min(w, ((availH - around) / aspect + 43) / (1 - list));
+      narrow = w < 700;
+      thumbH = Math.round((w * (1 - list) - 43) * aspect);
+      bodyH = thumbH + around;
+    }
+    if (style === 'split' && narrow) { w = Math.min(560 * scale, availW); bodyH = Math.min(360, availH); }
+    if (style === 'list' || style === 'folders') bodyH = Math.min(500 * Math.max(1, scale), availH + margin - Math.round(vh * 0.1));
+    return { flat: true, narrow, w: Math.floor(w), thumbH, bodyH: Math.floor(Math.max(132, bodyH)) };
+  }
+
   function measure() {
+    const L = metrics();
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = window.innerHeight;
     const scale = settings.previewScale / 100;
     const margin = Math.round(Math.max(16, Math.min(64, vw * 0.04)));
+    if (isFlat()) return measureFlat(vw, vh, margin, scale);
+    if (styleNow() === 'stack') return measureStack(vw, vh, margin, scale);
     const availW = vw - 2 * margin - 2 * (L.panelPad + L.border);
     // Reserve room for the search box even when it's hidden, so cards keep
     // the same size when you start searching.
@@ -518,12 +702,25 @@ export function createUI(env) {
   // How many items to render. The Alt+Q switcher shows only what fits (1–3
   // rows); the search / bookmark grid renders more and scrolls.
   function maxItems(m) {
-    return S.mode === 'tabs' ? m.capacity * Math.min(tabRows(), m.rows) : RENDER_LIMIT;
+    return S.mode === 'tabs' ? Math.min(tabLimit(), m.capacity * Math.min(tabRows(), m.rows)) : RENDER_LIMIT;
   }
 
-  function layout() {
+  function layout(m) {
     if (!ui) return;
-    const m = measure();
+    if (m.flat) {
+      S.cols = 1;
+      S.rows = Math.max(1, Math.floor(m.bodyH / LINE_H) - 1);
+      ui.strip.classList.remove('grid');
+      ui.overlay.classList.toggle('narrow', m.narrow);
+      ui.overlay.classList.remove('small', 'tiny');
+      for (const [name, px] of [['--panel-w', m.w], ['--body-h', m.bodyH], ['--th', m.thumbH]]) ui.overlay.style.setProperty(name, px + 'px');
+      return;
+    }
+    // Small cards get a smaller placeholder (site icon and address).
+    ui.overlay.classList.toggle('small', m.thumbH <= 120);
+    ui.overlay.classList.toggle('tiny', m.thumbH <= 70);
+    const L = metrics();
+    const stack = styleNow() === 'stack';
     const rows = S.mode === 'tabs' ? Math.min(tabRows(), m.rows) : m.rows;
     S.capacity = m.capacity;
     S.rows = rows;
@@ -537,14 +734,18 @@ export function createUI(env) {
     ui.overlay.style.setProperty('--grid-h', (rows * m.cardH + (rows - 1) * L.gap + 16) + 'px');
     S.cols = grid ? cols : S.items.length || 1;
     const slots = S.mode === 'tabs'
-      ? Math.max(Math.min(3, m.capacity), Math.min(S.items.length, m.capacity))
+      ? Math.max(styleNow() === 'classic' || settings.showHints ? Math.min(3, m.capacity) : 1, Math.min(S.items.length, m.capacity))
       : m.capacity; // searching: full width, so the panel doesn't jump while typing
     const rowW = Math.min(m.availW, slots * m.w + (slots - 1) * L.gap);
     const st = ui.overlay.style;
+    S.gap = L.gap;
+    S.depth = Math.min(STACK.depth, Math.max(0, S.items.length - 1));
+    st.setProperty('--gap', L.gap + 'px');
+    st.setProperty('--stack-h', S.depth * STACK.peek + m.cardH + 'px');
     st.setProperty('--w', m.w + 'px');
     st.setProperty('--th', m.thumbH + 'px');
     st.setProperty('--card-h', m.cardH + 'px');
-    st.setProperty('--panel-w', rowW + 2 * (L.panelPad + L.border) + 'px');
+    st.setProperty('--panel-w', (stack ? m.w : rowW + 2 * (L.panelPad + L.border)) + 'px');
   }
 
   // -------------------------------------------------------------------------
@@ -634,7 +835,7 @@ export function createUI(env) {
   }
 
   function setShot(card, dataUrl) {
-    if (!card || card._shot === dataUrl) return;
+    if (!card || card._sharp || card._shot === dataUrl) return;
     card._shot = dataUrl;
     const img = el('img', 'shot');
     img.alt = '';
@@ -643,6 +844,161 @@ export function createUI(env) {
     img.src = dataUrl;
     card._thumb.replaceChildren(img);
     if (card._badge) card._thumb.append(card._badge);
+  }
+
+  // Pinned / audio marks and the ✕ of a tab.
+  function addTabExtras(head, item) {
+    if (item.pinned) { const f = el('span', 'flag'); f.title = 'Pinned'; f.append(svg(ICON_PIN, 12)); head.append(f); }
+    if (item.audible) { const f = el('span', 'flag'); f.title = 'Playing audio'; f.append(svg(ICON_SPEAKER, 13)); head.append(f); }
+    const close = el('button', 'close');
+    close.type = 'button';
+    close.tabIndex = -1;
+    close.title = 'Close tab';
+    close.setAttribute('aria-label', 'Close tab');
+    close.append(svg(ICON_CLOSE, 12, 1.4));
+    head.append(close);
+  }
+
+  // One row of the Split, List, Columns and Folders styles.
+  function buildLine(item) {
+    const style = styleNow();
+    const line = el('div', 'card line');
+    line.setAttribute('role', 'option');
+    line._item = item;
+    const title = el('span', 'title');
+    line._titleEl = title;
+    line._titleText = item.title || prettyUrl(item.url) || 'Untitled';
+    line._terms = null;
+    title.textContent = line._titleText;
+    let info = style === 'columns' ? '' : hostOf(item.url);
+    if (item.folder) {
+      const icon = el('span', 'fav folder-icon');
+      icon.append(svg(ICON_FOLDER, 16, 1.2));
+      line.append(icon);
+      const n = item.count || 0;
+      info = style === 'columns' ? `${n}  ›` : `${n} bookmark${n === 1 ? '' : 's'}`;
+    } else {
+      line.append(favicon(item.url, item.favIconUrl || '', 'fav', 32));
+    }
+    if (style === 'split') {
+      const text = el('span', 'text');
+      text.append(title, el('span', 'sub', info));
+      line.append(text);
+      info = item.windowId !== S.currentWindowId && item.win ? `Window ${item.win}` : '';
+    } else {
+      line.append(title);
+    }
+    if (S.mode === 'search') {
+      if (item.id === S.currentTabId) info = 'Current tab';
+      addTabExtras(line, item);
+    }
+    if (info) line.append(el('span', 'info', info));
+    return line;
+  }
+
+  // Split and Stack show the sharp picture straight away, never the small one
+  // first. The selected tab and its neighbours are loaded and decoded ahead, one
+  // at a time, so moving quickly doesn't pile up work.
+  let largeBusy = false;
+  function showLarge() {
+    if (!ui || S.mode === 'bookmarks' || !settings.showPreviews) return;
+    const card = styleNow() === 'split' ? ui.paneCard : styleNow() === 'stack' ? ui.selectedCard : null;
+    const item = S.items[S.selected];
+    if (!card || !item) return;
+    const img = largeCache.get(item.id);
+    // Not known yet: keep the thumbnail empty for that moment. null: there is no sharp one, show the small one.
+    card.classList.toggle('wait', img === undefined && !card._sharp);
+    if (img && !card._sharp) {
+      card._sharp = true;
+      card._thumb.replaceChildren(img);
+      if (card._badge) card._thumb.append(card._badge);
+    }
+    loadLarge();
+  }
+
+  async function loadLarge() {
+    if (largeBusy) return;
+    const n = S.items.length;
+    const next = [0, 1, -1, 2, -2].map(d => S.items[(S.selected + d + n) % n]).find(t => t && !largeCache.has(t.id));
+    if (!next) return;
+    largeBusy = true;
+    let img = null;
+    try {
+      const r = await send({ action: 'getLargeShot', id: next.id });
+      if (r && r.shot) {
+        img = el('img', 'shot');
+        img.alt = '';
+        img.draggable = false;
+        img.src = r.shot;
+        await img.decode();
+      }
+    } catch (_) { img = null; }
+    largeBusy = false;
+    if (!S.visible) return;
+    largeCache.set(next.id, img);
+    if (largeCache.size > 12) largeCache.delete(largeCache.keys().next().value);
+    showLarge();
+  }
+
+  // Stopped on a tab without any preview: have one made in the background.
+  let fetchTimer = 0;
+  function fetchSoon() {
+    clearTimeout(fetchTimer);
+    const item = S.items[S.selected];
+    if (!item || S.mode === 'bookmarks' || !settings.showPreviews || styleNow() === 'list') return;
+    fetchTimer = setTimeout(() => { if (S.visible && !shotCache.has(item.id)) send({ action: 'fetchShot', id: item.id }); }, 500);
+  }
+
+  let paneTimer = 0;
+  // Split: the large preview. Columns: what's in the selected folder.
+  function updatePane() {
+    const style = styleNow();
+    if (style !== 'split' && style !== 'columns') return;
+    const item = S.items[S.selected];
+    if (ui.paneItem === item) { if (ui.paneCard) ui.paneCard._idx = S.selected; return; }
+    clearTimeout(paneTimer);
+    ui.paneItem = item;
+    ui.paneCard = null;
+    ui.pane.scrollTop = 0;
+    if (!item) { ui.pane.replaceChildren(); return; }
+    if (style === 'split') {
+      const card = buildCard(item, false);
+      card.removeAttribute('role');
+      card._item = item;
+      card._idx = S.selected;
+      card._titleEl.textContent = card._titleText;
+      const where = S.multiWindow && item.windowId !== S.currentWindowId && item.win ? `  ·  in window ${item.win}` : '';
+      card.firstChild.append(el('span', 'sub', prettyUrl(item.url) + where));
+      ui.paneCard = card;
+      ui.pane.replaceChildren(card);
+      requestShots();
+      showLarge();
+    } else if (item.folder) {
+      const list = childrenOf(item).slice(0, SIDE_LIMIT);
+      const first = S.rows + 5;
+      ui.pane.replaceChildren(...list.slice(0, first).map(buildLine));
+      // The part below the edge can wait until you stop moving.
+      if (list.length > first) paneTimer = setTimeout(() => { if (ui && ui.paneItem === item) ui.pane.append(...list.slice(first).map(buildLine)); }, 150);
+    } else {
+      ui.pane.replaceChildren(placeholder(item.url, '', prettyUrl(item.url)));
+    }
+  }
+
+  // Columns: the parent folder, with the way you came marked.
+  function updateParentColumn() {
+    const dir = styleNow() === 'columns' ? currentDir(bookmarkQuery()) : null;
+    ui.parent.hidden = !dir || dir.id === 'f' + S.barId;
+    if (ui.parent.hidden) { ui.parent.replaceChildren(); return; }
+    const up = parentDir(dir);
+    const list = up ? childrenOf(up) : barView(S.bookmarks || []);
+    const from = Math.max(0, list.indexOf(dir) - SIDE_LIMIT / 2);
+    const lines = list.slice(from, from + SIDE_LIMIT).map(buildLine);
+    ui.parent.replaceChildren(...lines);
+    const here = lines.find(l => l._item === dir);
+    if (here) {
+      here.classList.add('path');
+      ui.parent.scrollTop = here.offsetTop - ui.parent.clientHeight / 2;
+    }
   }
 
   function buildCard(item, isBookmark) {
@@ -678,15 +1034,7 @@ export function createUI(env) {
     } else if (isBookmark) {
       thumb.append(placeholder(item.url, '', item.path));
     } else {
-      if (item.pinned) { const f = el('span', 'flag'); f.title = 'Pinned'; f.append(svg(ICON_PIN, 12)); head.append(f); }
-      if (item.audible) { const f = el('span', 'flag'); f.title = 'Playing audio'; f.append(svg(ICON_SPEAKER, 13)); head.append(f); }
-      const close = el('button', 'close');
-      close.type = 'button';
-      close.tabIndex = -1;
-      close.title = 'Close tab';
-      close.setAttribute('aria-label', 'Close tab');
-      close.append(svg(ICON_CLOSE, 12, 1.4));
-      head.append(close);
+      addTabExtras(head, item);
 
       thumb.append(placeholder(item.url, item.favIconUrl, ''));
       if (item.id === S.currentTabId) {
@@ -708,10 +1056,12 @@ export function createUI(env) {
   }
 
   function cardFor(item) {
-    const key = (S.mode === 'bookmarks' ? 'b' : 't') + item.id;
+    const flat = isFlat();
+    const key = (flat ? 'r' : '') + (S.mode === 'bookmarks' ? 'b' : 't') + item.id;
     let card = cards.get(key);
     if (!card) {
-      card = buildCard(item, S.mode === 'bookmarks');
+      card = flat ? buildLine(item) : buildCard(item, S.mode === 'bookmarks');
+      card._item = item;
       cards.set(key, card);
     }
     return card;
@@ -721,36 +1071,70 @@ export function createUI(env) {
     for (const id in shots) {
       shotCache.set(Number(id), shots[id]);
       if (S.visible && settings.showPreviews) setShot(cards.get('t' + id), shots[id]);
+      if (S.visible && settings.showPreviews && ui.paneCard && ui.paneItem.id === Number(id)) setShot(ui.paneCard, shots[id]);
     }
-    while (shotCache.size > 40) shotCache.delete(shotCache.keys().next().value);
+    while (shotCache.size > RENDER_LIMIT) {
+      const oldest = shotCache.keys().next().value;
+      shotCache.delete(oldest);
+      shotRequested.delete(oldest); // ask again if it comes back into view
+    }
+  }
+
+  // Previews that arrive later on their own: the large preview may now have a sharp copy too.
+  function lateShots(shots) {
+    applyShots(shots);
+    for (const id in shots) largeCache.delete(Number(id));
+    showLarge();
   }
 
   function refresh() {
     if (!ui) return;
-    const all = computeItems();
+    let all = computeItems();
+    if (['list', 'folders'].includes(styleNow())) all = grouped(all);
     S.total = all.length;
     // Show only what fits on screen in one row (search narrows the rest down).
-    const limit = Math.min(RENDER_LIMIT, maxItems(measure()));
+    const m = measure();
+    const limit = Math.min(RENDER_LIMIT, maxItems(m));
     S.items = all.length > limit ? all.slice(0, limit) : all;
     S.selected = Math.min(Math.max(0, S.selected), Math.max(0, S.items.length - 1));
-    render();
+    render(m);
   }
 
-  function render() {
+  // Search and bookmarks can have 150 results: only the ones on screen (and a
+  // little more) are built, the rest follow while scrolling or moving.
+  function drawUpTo(count) {
+    count = Math.min(count, S.items.length);
+    const from = ui.cards.length;
+    if (count <= from) return;
     const terms = highlightTerms();
     const termKey = terms.join(' ');
-    const list = new Array(S.items.length);
-    for (let i = 0; i < S.items.length; i++) {
+    const headings = styleNow() === 'folders' || (styleNow() === 'list' && S.multiWindow);
+    const nodes = [];
+    for (let i = from; i < count; i++) {
       const card = cardFor(S.items[i]);
       card._idx = i;
+      card.classList.remove('wait'); // showLarge() sets it again where needed
+      if (card.style.zIndex) card.removeAttribute('style'); // left over from the Stack style
       if (card._terms !== termKey) {
         card._terms = termKey;
         setHighlighted(card._titleEl, card._titleText, terms);
       }
-      list[i] = card;
+      if (headings && (!i || groupOf(S.items[i]) !== groupOf(S.items[i - 1]))) nodes.push(groupHeading(S.items[i]));
+      nodes.push(card);
+      ui.cards.push(card);
     }
-    ui.strip.replaceChildren(...list);
-    layout();
+    ui.strip.append(...nodes);
+  }
+
+  // One screen of results, in items.
+  const pageSize = () => S.mode === 'tabs' ? S.items.length : (S.rows + 1) * S.cols;
+
+  function render(m) {
+    layout(m);
+    ui.cards = [];
+    ui.strip.replaceChildren();
+    drawUpTo(Math.max(pageSize(), S.selected + S.cols + 1));
+    updateParentColumn();
 
     const empty = !S.items.length;
     ui.empty.hidden = !empty;
@@ -772,7 +1156,6 @@ export function createUI(env) {
       ui.chip.textContent = chip;
     }
 
-    updateHints();
     if (ui.selectedCard) ui.selectedCard.classList.remove('sel');
     ui.selectedCard = null;
     updateSelection(false);
@@ -780,19 +1163,25 @@ export function createUI(env) {
     updateGhost();
     updateHints();
     requestShots();
+    fillWhenIdle();
   }
 
   // Ask for previews of the cards on screen (plus one row ahead) that we
   // don't have yet. Called on render and while the grid scrolls.
-  function requestShots() {
+  // `ahead`: also those of cards built further down, so none load in the middle of a scroll.
+  function requestShots(ahead = false) {
     if (!ui || S.mode === 'bookmarks' || !settings.showPreviews) return;
     let from = 0;
     let to = S.items.length;
-    if (ui.strip.classList.contains('grid') && S.cardH) {
-      const rowH = S.cardH + L.gap;
+    if (isFlat()) {
+      if (styleNow() !== 'split') return; // no previews
+      from = Math.max(0, S.selected - 1);
+      to = Math.min(to, S.selected + 4);
+    } else if (ui.strip.classList.contains('grid') && S.cardH) {
+      const rowH = S.cardH + S.gap;
       const firstRow = Math.floor(ui.strip.scrollTop / rowH);
-      from = firstRow * S.cols;
-      to = Math.min(S.items.length, (firstRow + (S.rows || 1) + 1) * S.cols);
+      from = ahead ? 0 : firstRow * S.cols;
+      to = Math.min(S.items.length, ahead ? ui.cards.length : (firstRow + (S.rows || 1) + 1) * S.cols);
     }
     const ids = [];
     for (let i = from; i < to; i++) {
@@ -813,7 +1202,8 @@ export function createUI(env) {
          [settings.searchHotkey, 'search'],
          ['Del', 'close'],
          ['Esc', 'cancel']]
-      : [[ui.strip.classList.contains('grid') ? '← ↑ → ↓' : '← →', 'move'],
+      : [[isFlat() ? '↑ ↓' : ui.strip.classList.contains('grid') ? '← ↑ → ↓' : '← →', 'move'],
+         ...(styleNow() === 'columns' ? [['→', 'open folder'], ['←', 'back']] : []),
          S.completion ? ['Tab', `open “${S.completion.folder.title}”`] : ['Enter', 'open'],
          S.mode === 'search' ? [settings.bookmarksHotkey, 'bookmarks'] : [settings.searchHotkey, 'tabs'],
          ['Esc', S.entry === 'tabs' ? 'back' : 'close']];
@@ -831,6 +1221,8 @@ export function createUI(env) {
 
   function updateCaption() {
     const item = S.items[S.selected];
+    ui.hints.dataset.pos = !item || !isFlat() ? ''
+      : styleNow() === 'columns' ? (item.path || '').split(' / ').join(' › ') : `${S.selected + 1} / ${S.items.length}`;
     if (!item) {
       ui.capTitle.textContent = '';
       ui.capSub.textContent = '';
@@ -861,23 +1253,44 @@ export function createUI(env) {
 
   function updateSelection(smooth = true) {
     if (!ui) return;
-    const card = ui.strip.children[S.selected] || null;
+    drawUpTo(S.selected + 2 * S.cols + 1);
+    const card = ui.cards[S.selected] || null;
     if (ui.selectedCard !== card) {
       if (ui.selectedCard) { ui.selectedCard.classList.remove('sel'); ui.selectedCard.setAttribute('aria-selected', 'false'); }
       ui.selectedCard = card;
       if (card) { card.classList.add('sel'); card.setAttribute('aria-selected', 'true'); }
     }
     updateCaption();
-    if (card) ensureVisible(card, smooth);
+    updatePane();
+    if (styleNow() === 'stack') { stackCards(); showLarge(); }
+    else if (card) ensureVisible(card, smooth);
+    fetchSoon();
+  }
+
+  // Stack: the selected card is in front, the next tabs follow behind it.
+  function stackCards() {
+    const n = S.items.length;
+    const dir = settings.tabTitleLayout === 'footer' ? STACK.peek : -STACK.peek;
+    for (let i = 0; i < n; i++) {
+      const card = ui.cards[i];
+      const d = (i - S.selected + n) % n;
+      const step = Math.min(d, S.depth + 1);
+      // Set directly, not through CSS variables: those would restyle everything inside the card.
+      card.style.transform = `translateY(${step * dir}px) scale(${1 - step * 0.035})`;
+      card.style.zIndex = n - d;
+      card.classList.toggle('away', d > S.depth);
+      if (d === 0) card.firstChild.dataset.pos = n > 1 ? `${i + 1} / ${n}` : '';
+    }
   }
 
   function ensureVisible(card, smooth) {
     const s = ui.strip;
     smooth = smooth && settings.animations !== false;
-    if (s.classList.contains('grid')) {
+    if (s.classList.contains('grid') || isFlat()) {
       // Grid: keep the selected row in view, scrolling a whole row at a time.
       if (s.scrollHeight <= s.clientHeight) return;
-      const top = card.offsetTop - 8;
+      const above = card.previousElementSibling;
+      const top = (isFlat() && above && above.className === 'group' ? above : card).offsetTop - 8;
       const bottom = card.offsetTop + card.offsetHeight + 8;
       let y = null;
       if (top < s.scrollTop) y = top;
@@ -908,13 +1321,41 @@ export function createUI(env) {
   }
 
   let scrollRaf = 0;
+  let scrolledAt = 0;
   function onStripScroll() {
+    scrolledAt = performance.now();
     if (scrollRaf) return;
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = 0;
+      if (!ui) return;
       updateFades();
       requestShots();
+      // Last, so nothing above has to wait for the new rows to be laid out.
+      const s = ui.strip;
+      if (ui.cards.length < S.items.length && s.scrollTop + 2 * s.clientHeight > s.scrollHeight) {
+        drawRow();
+        requestAnimationFrame(onStripScroll);
+      }
     });
+  }
+
+  const drawRow = () => drawUpTo(ui.cards.length + Math.max(S.cols, 4));
+
+  // Once you pause, build the remaining results in the browser's spare time, a
+  // card at a time and never while you scroll, so scrolling has little left to build.
+  let fillTimer = 0;
+  function fillWhenIdle() {
+    clearTimeout(fillTimer);
+    if (S.mode === 'tabs' || ui.cards.length >= S.items.length) return;
+    const list = ui.cards;
+    const step = idle => {
+      if (!ui || ui.cards !== list || list.length >= S.items.length) return; // closed, or new results
+      if (performance.now() - scrolledAt < 200) { fillTimer = setTimeout(() => requestIdleCallback(step), 200); return; }
+      do drawUpTo(list.length + 1); while (list.length < S.items.length && idle.timeRemaining() > 6);
+      if (S.mode === 'search') requestShots(true);
+      requestIdleCallback(step);
+    };
+    fillTimer = setTimeout(() => requestIdleCallback(step), 250);
   }
 
   // -------------------------------------------------------------------------
@@ -930,6 +1371,7 @@ export function createUI(env) {
 
   // ↑ / ↓: one row up or down in the grid; in the single row, same as ← / →.
   function moveRow(dir) {
+    if (styleNow() === 'stack') { move(settings.tabTitleLayout === 'footer' ? dir : -dir); return; } // toward the cards behind = next
     if (!ui || !ui.strip.classList.contains('grid')) { move(dir); return; }
     const n = S.items.length;
     const cols = S.cols || 1;
@@ -956,14 +1398,7 @@ export function createUI(env) {
   function activate(item) {
     if (!item) return;
     if (item.folder) {
-      // Open the folder: the search becomes "/Bookmarks bar/Work/".
-      const q = '/' + [...(item.segs || []), item.title].join('/') + '/';
-      S.query = q;
-      S.selected = 0;
-      ui.input.value = q;
-      ui.input.focus({ preventScroll: true });
-      ui.input.setSelectionRange(q.length, q.length);
-      refresh();
+      openFolder(item);
       return;
     }
     if (S.mode === 'bookmarks') {
@@ -981,19 +1416,22 @@ export function createUI(env) {
     if (S.mode === 'bookmarks') return;
     const tab = S.items[index];
     if (!tab) return;
-    const card = cards.get('t' + tab.id);
+    const card = ui.cards[index];
     if (card) card.classList.add('closing');
 
     const res = await send({ action: 'closeTab', tabId: tab.id });
     if (!S.visible) return;
     if (!res || !res.ok) { if (card) card.classList.remove('closing'); return; }
 
+    const at = S.tabs.indexOf(tab);
+    if (at !== -1 && at < S.savedSelection) S.savedSelection -= 1;
     S.tabs = S.tabs.filter(t => t.id !== tab.id);
     cards.delete('t' + tab.id);
+    cards.delete('rt' + tab.id);
     shotCache.delete(tab.id);
+    largeCache.delete(tab.id);
     const pos = S.items.indexOf(tab);
     if (pos !== -1 && pos < S.selected) S.selected -= 1;
-    if (S.mode === 'tabs' && S.savedSelection > pos) S.savedSelection -= 1;
     if (!S.tabs.length) { hide(); return; }
     refresh();
   }
@@ -1007,6 +1445,16 @@ export function createUI(env) {
     return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 
+  // Dim, corners, translucency and accent of the current mode.
+  function applyLook() {
+    const { classList, style } = ui.overlay;
+    for (const v of ['none', 'light', 'medium', 'strong']) classList.toggle('dim-' + v, settings.dim === v);
+    for (const v of ['square', 'medium', 'round']) classList.toggle('corners-' + v, settings.corners === v);
+    classList.toggle('translucent', !!settings.translucent);
+    style.setProperty('--alpha', settings.translucent ? String(settings.panelOpacity / 100) : '1');
+    style.setProperty('--accent', settings.highlightColor);
+  }
+
   function buildUI() {
     if (ui) ui.host.remove();
 
@@ -1014,20 +1462,12 @@ export function createUI(env) {
     host.setAttribute('style', 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;display:block!important');
     const root = host.attachShadow({ mode: 'closed' });
 
-    const style = el('style');
-    style.textContent = CSS;
+    if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); }
+    root.adoptedStyleSheets = [sheet];
 
     const overlay = el('div', 'overlay ' + currentTheme());
     overlay.tabIndex = -1;
-    // Style settings
-    overlay.classList.add('dim-' + settings.dim, 'corners-' + settings.corners);
     if (settings.animations === false) overlay.classList.add('no-anim'); // appears instantly, nothing moves
-    if (settings.translucent) {
-      overlay.classList.add('translucent');
-      overlay.style.setProperty('--alpha', String(settings.panelOpacity / 100));
-    }
-    overlay.style.setProperty('--accent', settings.highlightColor);
-    overlay.style.setProperty('--gap', L.gap + 'px');
     overlay.style.setProperty('--fade', L.fade + 'px');
 
     const panel = el('div', 'panel');
@@ -1074,16 +1514,23 @@ export function createUI(env) {
     caption.append(capTitle, capSubRow);
 
     const hints = el('div', 'hints');
-    hints.hidden = !settings.showHints; // "Show keyboard hints" setting
+    hints.hidden = !settings.showHints; // "Keyboard hints" setting
     hintsKey = '';
 
-    panel.append(search, strip, empty, caption, hints);
+    // Only Split and Columns lay these out side by side; otherwise the body isn't a box of its own.
+    const body = el('div', 'body');
+    const parent = el('div', 'col parent');
+    parent.hidden = true;
+    const pane = el('div', 'col pane');
+    body.append(parent, strip, empty, pane);
+
+    panel.append(search, body, caption, hints);
     overlay.append(panel);
-    root.append(style, overlay);
+    root.append(overlay);
 
     const cardOf = target => {
       const c = target.closest('.card');
-      return c && c._idx !== undefined ? c : null;
+      return c && c._item ? c : null;
     };
 
     // Hover is pure CSS. Selection never follows the mouse.
@@ -1091,13 +1538,13 @@ export function createUI(env) {
       if (e.target === overlay) { e.preventDefault(); hide(); return; }
       if (e.target !== input) e.preventDefault(); // keep focus in the search box, no autoscroll
     });
-    strip.addEventListener('click', e => {
+    body.addEventListener('click', e => {
       const card = cardOf(e.target);
       if (!card) return;
       if (e.target.closest('.close')) closeTabAt(card._idx);
-      else activate(S.items[card._idx]);
+      else activate(card._item);
     });
-    strip.addEventListener('auxclick', e => {
+    body.addEventListener('auxclick', e => {
       const card = e.button === 1 && cardOf(e.target);
       if (card) { e.preventDefault(); closeTabAt(card._idx); }
     });
@@ -1110,14 +1557,17 @@ export function createUI(env) {
       }
     }, { passive: false });
     strip.addEventListener('scroll', onStripScroll, { passive: true });
+    for (const type of ['mousemove', 'mousedown', 'wheel']) overlay.addEventListener(type, () => { if (S.visible) keepOpen(); }, { passive: true });
     overlay.addEventListener('mousemove', e => {
       // Missed the modifier's keyup (focus was elsewhere): stay open instead.
       if (S.held && !e.altKey && !e.ctrlKey && !e.metaKey) { S.held = false; updateHints(); }
     }, { passive: true });
-    overlay.addEventListener('wheel', e => { if (!strip.contains(e.target)) e.preventDefault(); }, { passive: false });
+    overlay.addEventListener('wheel', e => { if (!e.target.closest('.strip, .style-columns .col')) e.preventDefault(); }, { passive: false });
     overlay.addEventListener('contextmenu', e => e.preventDefault());
     input.addEventListener('input', () => {
       S.query = input.value;
+      // Still searching inside the opened folder?
+      if (!S.query.startsWith(S.dirPath) || S.query.slice(S.dirPath.length).includes('/')) S.dirId = null;
       S.selected = 0;
       strip.scrollLeft = 0;
       strip.scrollTop = 0;
@@ -1130,8 +1580,11 @@ export function createUI(env) {
       host.addEventListener(type, stop);
     }
 
-    document.documentElement.appendChild(host);
-    ui = { host, root, overlay, panel, input, strip, empty, emptyText, hints, count, chip, capTitle, capSub, capPos,
+    // A page's modal dialog makes everything outside it unusable: go inside it.
+    ([...document.querySelectorAll('dialog:modal')].pop() || document.documentElement).appendChild(host);
+    // The browser's top layer: above fullscreen videos and dialogs, which no z-index can reach.
+    try { host.popover = 'manual'; host.showPopover(); } catch (_) {}
+    ui = { host, root, overlay, panel, input, strip, parent, pane, cards: [], paneItem: undefined, paneCard: null, empty, emptyText, hints, count, chip, capTitle, capSub, capPos,
       ghost, ghostTyped, ghostRest, selectedCard: null };
   }
 
@@ -1147,6 +1600,7 @@ export function createUI(env) {
   // typing in our search box still works.
   function onKeyDown(e) {
     e.stopImmediatePropagation();
+    if (!e.repeat) keepOpen(); // a key that's stuck or held down doesn't count
     handleOverlayKey(e);
   }
 
@@ -1156,7 +1610,7 @@ export function createUI(env) {
     const altGr = e.getModifierState && e.getModifierState('AltGraph');
     const plain = !e.metaKey && ((!e.ctrlKey && !e.altKey) || altGr);
     // Function-key hotkeys work while Alt is still held (Alt+Q, then F2).
-    const hotkeyOk = !e.ctrlKey && !e.metaKey;
+    const hotkeyOk = (!e.ctrlKey || S.held) && !e.metaKey; // S.held: Ctrl may be the switcher's own modifier
 
     if (key === 'Escape') {
       e.preventDefault();
@@ -1166,6 +1620,18 @@ export function createUI(env) {
     }
     if (hotkeyOk && sameKey(key, settings.searchHotkey)) { e.preventDefault(); toggleMode('search'); return; }
     if (hotkeyOk && sameKey(key, settings.bookmarksHotkey)) { e.preventDefault(); toggleMode('bookmarks'); return; }
+
+    if (isFlat()) {
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        // Columns: into and out of folders. Otherwise they move the text cursor.
+        if (styleNow() !== 'columns' || e.shiftKey || e.ctrlKey) return;
+        const item = S.items[S.selected];
+        if (key === 'ArrowRight' && item && item.folder) { e.preventDefault(); openFolder(item); }
+        else if (!highlightTerms().length) { e.preventDefault(); if (key === 'ArrowLeft') leaveFolder(); }
+        return;
+      }
+      if (key === 'PageDown' || key === 'PageUp') { e.preventDefault(); moveTo(S.selected + (key === 'PageDown' ? S.rows : -S.rows)); return; }
+    }
 
     switch (key) {
       case 'Tab':
@@ -1204,7 +1670,7 @@ export function createUI(env) {
     }
 
     if (!searching) {
-      if (key === 'Delete' && plain) { e.preventDefault(); closeTabAt(S.selected); return; }
+      if (key === 'Delete' && (plain || S.held)) { e.preventDefault(); closeTabAt(S.selected); return; }
       if (key === 'Home') { e.preventDefault(); moveTo(0); return; }
       if (key === 'End') { e.preventDefault(); moveTo(S.items.length - 1); return; }
       if (plain && key.length === 1 && key !== ' ' && !e.isComposing) {
@@ -1312,11 +1778,13 @@ export function createUI(env) {
 .chip::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 
 /* One-row strip */
+.body{display:contents}
+.col{display:none}
 .strip{position:relative;display:flex;gap:var(--gap);justify-content:safe center;margin:-8px;padding:8px;
   overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
 .strip.grid{display:grid;grid-template-columns:repeat(var(--cols),var(--w));justify-content:center;align-content:start;
-  max-height:var(--grid-h);overflow:hidden auto;-webkit-mask-image:none;mask-image:none}
+  grid-auto-rows:var(--card-h);max-height:var(--grid-h);overflow:hidden auto;-webkit-mask-image:none;mask-image:none}
 .strip.grid.fade-t{-webkit-mask-image:linear-gradient(180deg,transparent,#000 var(--fade));mask-image:linear-gradient(180deg,transparent,#000 var(--fade))}
 .strip.grid.fade-b{-webkit-mask-image:linear-gradient(0deg,transparent,#000 var(--fade));mask-image:linear-gradient(0deg,transparent,#000 var(--fade))}
 .strip.grid.fade-t.fade-b{-webkit-mask-image:linear-gradient(180deg,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent);
@@ -1331,8 +1799,8 @@ export function createUI(env) {
   transition:background-color .12s ease,opacity .15s ease}
 .card.bottom{flex-direction:column-reverse}
 .card:hover{background:var(--hover)}
-.card:hover .thumb::after{opacity:1}
-.card:hover .close{opacity:1;pointer-events:auto}
+.card:hover .thumb::after{opacity:1;visibility:visible}
+.card:hover .close{opacity:1;visibility:visible;pointer-events:auto}
 .card.sel{background:var(--hover);box-shadow:0 0 0 2px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 24%,transparent)}
 .card.closing{opacity:.3;pointer-events:none}
 
@@ -1341,22 +1809,23 @@ export function createUI(env) {
 .title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12.5px;color:var(--text)}
 .flag{flex:none;display:inline-flex;color:var(--text-3)}
 .close{all:unset;flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--text-2);
-  opacity:0;pointer-events:none;transition:opacity .1s ease,background-color .1s ease,color .1s ease}
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .1s ease,visibility .1s,background-color .1s ease,color .1s ease}
 .close:hover{background:#c42b1c;color:#fff}
 .close:active{background:#a32315;color:#fff}
 
-.thumb{position:relative;height:var(--th);border-radius:var(--r-thumb);overflow:hidden;background:var(--thumb);box-shadow:inset 0 0 0 1px var(--stroke)}
-.thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--glow);opacity:0;transition:opacity .12s ease;pointer-events:none}
-.shot{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.thumb{position:relative;height:var(--th);border-radius:var(--r-thumb);background:var(--thumb);box-shadow:inset 0 0 0 1px var(--stroke)}
+.thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--glow);opacity:0;visibility:hidden;transition:opacity .12s ease,visibility .12s;pointer-events:none}
+.shot{display:block;border-radius:inherit;width:100%;height:100%;object-fit:cover;object-position:top}
+.wait .shot,.wait .ph{visibility:hidden}
 .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;color:var(--text-3)}
 .ph-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:var(--layer);border:1px solid var(--stroke)}
 .ph-icon{width:28px;height:28px;object-fit:contain}
 .ph-text{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px}
 .ph-text.sub{font-size:10.5px;opacity:.85}
 /* Small cards (2–3 rows, search grid): shrink the placeholder so nothing gets clipped */
-.thumb{container-type:size}
-@container (max-height:120px){.ph{gap:5px;padding:6px}.ph-tile{width:34px;height:34px;border-radius:9px}.ph-icon{width:20px;height:20px}.ph-text.sub{display:none}}
-@container (max-height:70px){.ph-text{display:none}}
+.thumb{contain:size layout style}
+.small .ph{gap:5px;padding:6px}.small .ph-tile{width:34px;height:34px;border-radius:9px}.small .ph-icon{width:20px;height:20px}.small .ph-text.sub{display:none}
+.tiny .ph-text{display:none}
 .badge{position:absolute;left:8px;top:8px;z-index:1;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;
   color:#fff;background:rgba(20,20,20,.72);border:1px solid rgba(255,255,255,.14)}
 .folder-icon{display:inline-flex;align-items:center;justify-content:center;color:#e8b339}
@@ -1383,11 +1852,96 @@ mark{color:inherit;background:color-mix(in srgb,var(--accent) 42%,transparent);b
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;
   font:500 11px/1 inherit;color:var(--text-2);background:var(--layer);border:1px solid var(--stroke-hi);border-bottom-width:2px}
 
+/* ---- Switcher styles (Alt+Q). Sizes match ARC, ARC_OVER and STACK above ---- */
+.style-arc .caption,.style-stack .caption{display:none}
+
+/* Arc: compact cards, tinted selection */
+.style-arc .panel{padding:12px;background:rgba(var(--surface),var(--alpha,1))}
+.style-arc .card{gap:6px;padding:6px}
+.style-arc .head{height:20px;padding-left:2px;gap:6px}
+.style-arc .title{font-size:12px}
+.style-arc .close{width:20px;height:20px}
+.style-arc .card.sel{background:color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:none}
+.style-arc .card.sel .thumb{box-shadow:0 0 0 2px var(--accent)}
+.titles-over .panel{padding:14px}
+.titles-over .card,.titles-over .card.sel{padding:0;background:none}
+.titles-over .card.sel .thumb{box-shadow:0 0 0 3px var(--accent)}
+.titles-over .thumb{border-radius:var(--r-card)}
+.titles-over .head{position:absolute;z-index:2;inset:0 0 auto;height:44px;padding:0 6px 12px 10px;
+  border-radius:var(--r-card) var(--r-card) 0 0;background:linear-gradient(rgba(0,0,0,.78),rgba(0,0,0,.6) 55%,transparent)}
+.titles-over :is(.title,.flag,.close){color:#fff}
+.titles-over .title{font-weight:600}
+.titles-over .badge{top:auto;bottom:8px}
+
+/* Stack: see stackCards(). Titles below: the cards behind show at the bottom instead of the top. */
+.style-stack .panel{padding:0;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+.style-stack .strip{display:block;height:var(--stack-h);margin:0;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.style-stack .card{position:absolute;left:0;bottom:0;gap:0;padding:0 8px 8px;pointer-events:auto;
+  background:rgba(var(--surface),var(--alpha,1));box-shadow:0 0 0 1px var(--stroke-hi),0 12px 32px rgba(0,0,0,.35);
+  transform-origin:top;
+  transition:transform .2s cubic-bezier(.16,1,.3,1),opacity .15s ease}
+.style-stack .card.bottom{top:0;bottom:auto;padding:8px 8px 0;transform-origin:bottom}
+.style-stack .card:hover{background:rgba(var(--surface-hi),var(--alpha,1))}
+.style-stack.translucent .card:not(.away){-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
+.style-stack .card.sel{box-shadow:0 0 0 2px var(--accent),0 24px 56px rgba(0,0,0,.45)}
+.style-stack .card:not(.sel) .thumb{visibility:hidden}
+.style-stack .card.away{opacity:0;pointer-events:none}
+.style-stack .head{height:36px;padding-left:6px}
+.style-stack .title{font-size:13px}
+.style-stack .sel .title{font-weight:600}
+.style-stack .sel .head::after{content:attr(data-pos);font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.style-stack .empty{pointer-events:auto}
+.style-stack .hints{align-self:center;width:max-content;max-width:calc(100vw - 32px);margin-top:16px;padding:10px 14px;border:1px solid var(--stroke);border-radius:var(--r-card);background:rgb(var(--surface))}
+
+/* ---- Search styles made of rows: Split, List, Columns, Folders ---- */
+.flat .panel{padding:0;overflow:hidden}
+.flat .caption{display:none}
+.flat .search{flex:none;height:56px;margin:0;padding:0 16px 0 20px;gap:12px;border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:none;box-shadow:none}
+.flat .input,.flat .ghost{font-size:17px}
+.flat .strip,.style-columns .col{display:block;position:relative;margin:0;padding:8px;overflow:hidden auto;overscroll-behavior:contain;
+  -webkit-mask-image:none;mask-image:none;scrollbar-width:thin;scrollbar-color:var(--stroke-hi) transparent}
+.flat .strip{max-height:var(--body-h)}
+.flat .empty{height:132px}
+.line{flex-direction:row;align-items:center;gap:12px;width:auto;height:44px;padding:0 12px;border-radius:var(--r-ctl)}
+.line .title{font-size:13.5px}
+.line .text{flex:1;min-width:0;display:flex;flex-direction:column}
+.line .text .title{flex:none;line-height:18px}
+.flat .sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:16px;color:var(--text-3)}
+.line .info{flex:none;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.line .close{position:absolute;right:10px;top:50%;margin-top:-12px}
+.line:has(.close):hover .info{visibility:hidden}
+.card.line.sel{background:linear-gradient(var(--hover),var(--hover)),color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:none}
+.card.line.path{background:var(--hover)}
+.group{display:flex;align-items:center;gap:8px;padding:12px 12px 6px;font-size:12px;font-weight:600;line-height:16px;color:var(--text-3)}
+.group svg{flex:none;color:#e8b339}
+.flat .hints{flex:none;justify-content:flex-start;margin:0;padding:12px 20px}
+.flat .hints::after{content:attr(data-pos);flex:1 1 40px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;line-height:20px;font-variant-numeric:tabular-nums}
+/* List and Folders stay at the top, so the search box doesn't move as results change */
+.style-list,.style-folders{align-items:flex-start;padding-top:10vh}
+/* Split */
+.style-split .body,.style-columns .body{display:grid;height:var(--body-h)}
+.style-split .body{grid-template-columns:minmax(0,38.5fr) minmax(0,61.5fr)}
+.style-split .empty,.style-columns .empty{height:100%}
+.style-split .pane{display:block;padding:20px;border-left:1px solid var(--stroke)}
+.style-split .pane .card{width:auto;gap:12px;padding:0;background:none}
+.style-split .pane .head{flex-wrap:wrap;gap:0 10px;height:48px;padding:0;align-content:center}
+.style-split .pane .title{font-size:16px;font-weight:600;line-height:24px}
+.style-split .pane .sub{flex:1 0 100%;padding-left:26px}
+.style-split.narrow .body{grid-template-columns:minmax(0,1fr)}
+.style-split.narrow .pane{display:none}
+/* Columns: parent folder, current folder, selected folder */
+.style-columns .body{grid-template-columns:repeat(3,minmax(0,1fr))}
+.style-columns .line{height:38px;gap:10px;padding:0 10px}
+.style-columns .strip{border-right:1px solid var(--stroke)}
+.style-columns .parent{border-right:1px solid var(--stroke)}
+.style-columns.narrow .body{grid-template-columns:repeat(2,minmax(0,1fr))}
+.style-columns.narrow .parent{display:none}
+
 @keyframes vts-fade{from{opacity:0}}
 @keyframes vts-pop{from{opacity:0;transform:scale(.97)}}
 /* Animations off: absolutely nothing animates or transitions */
 .no-anim,.no-anim *,.no-anim *::before,.no-anim *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-@media (prefers-reduced-motion:reduce){.overlay,.panel{animation:none}.card,.close,.thumb::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.overlay,.panel{animation:none}.overlay .card,.close,.thumb::after{transition:none}}
 `;
 
   // -------------------------------------------------------------------------
@@ -1401,6 +1955,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
   }
 
   function destroy() {
+    clearTimeout(idleTimer);
     if (ui) ui.host.remove();
     ui = null;
     S.visible = false;
@@ -1408,7 +1963,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 
   return {
     get visible() { return S.visible; },
-    openSwitcher, openDirect, cycle, applyShots,
+    openSwitcher, openDirect, cycle, applyShots: lateShots,
     settingsChanged: applySettings,
     onKeyDown, onKeyUp, onKeyPress, onBlur, onVisibility, onResize,
     destroy

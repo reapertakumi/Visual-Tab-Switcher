@@ -5,6 +5,9 @@
 
 const SETTINGS_KEY = 'tabSwitcherSettings';
 const DEFAULTS = {
+  switcherStyle: 'classic',
+  searchStyle: 'classic',
+  bookmarkStyle: 'classic',
   maxTabs: 'auto',
   showPreviews: true,
   showHints: true,
@@ -58,6 +61,7 @@ function isDark() {
 // ---------------------------------------------------------------- rendering
 
 function render() {
+  localStorage.theme = settings.theme; // for theme.js
   document.body.classList.toggle('dark', isDark());
   document.documentElement.style.setProperty('--accent', settings.highlightColor);
 
@@ -70,6 +74,7 @@ function render() {
   $('directBookmarks').checked = !!settings.directBookmarks;
   $('translucent').checked = !!settings.translucent;
   $('showPreviews').checked = settings.showPreviews !== false;
+  $('capBtn').disabled = settings.showPreviews === false;
 
   document.querySelectorAll('.tiles[data-setting]').forEach(group => {
     const value = String(settings[group.dataset.setting]);
@@ -188,7 +193,7 @@ function watchOverlay() {
 // ---------------------------------------------------------------- capture all
 
 function setupCapture() {
-  let lastTotal = 0;
+  let lastDone = 0;
   const show = ({ running, done, total }) => {
     $('capProgress').hidden = !running;
     $('capBar').style.width = total ? `${Math.round((done / total) * 100)}%` : '0';
@@ -203,8 +208,8 @@ function setupCapture() {
   });
   chrome.runtime.onMessage.addListener(msg => {
     if (!msg || msg.action !== 'captureProgress') return;
-    if (msg.running) lastTotal = msg.total;
-    show(msg.running ? msg : { running: false, done: lastTotal, total: lastTotal });
+    if (msg.running) lastDone = msg.done;
+    show(msg.running ? msg : { running: false, done: lastDone, total: lastDone });
   });
 }
 
@@ -240,6 +245,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   animateKeys();
   watchOverlay();
   setupCapture();
+  // Changed in Settings meanwhile: follow, so saving here doesn't undo it.
+  chrome.storage.sync.onChanged.addListener(changes => {
+    if (!changes[SETTINGS_KEY]) return;
+    settings = { ...DEFAULTS, ...changes[SETTINGS_KEY].newValue };
+    render();
+  });
 
   let start = 0;
   try { start = Number(sessionStorage.getItem('setupStep')) || 0; } catch (_) {}

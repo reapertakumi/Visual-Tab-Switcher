@@ -4,7 +4,74 @@ All notable changes to Visual Tab Switcher are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - Unreleased
+## [0.2.3] - 2026-12-24
+
+### Fixed
+- <kbd>Delete</kbd> closes the selected tab while you are still holding <kbd>Alt</kbd>.
+- Tab search finds every open tab when *Tabs shown* is set to a number.
+- Bookmark folders with a `/` in their name open in every style, and opening a folder no longer mixes in others with the same name.
+- The switcher appears above fullscreen videos and pop-up dialogs.
+- All previews load on large screens with many tabs.
+- No screenshots are taken while *Show previews* is off.
+- *Capture all previews now* minimizes windows again that were minimized, and shows the right number when you stop it early.
+- Settings and the setup no longer undo each other's changes when both are open.
+- Closing a tab in the search no longer shifts the selection in the switcher.
+- Cards no longer stay blank when you go from Stack to a Classic search.
+
+## [0.2.2] - 2026-12-23
+
+### Added
+- **Closes by itself**: the switcher, tab search and bookmark search close after 60 seconds without a key press or mouse movement.
+- **Capture all previews now** is also on the Tab Search page in Settings.
+- **Low-quality notice**: when you pick Split or Stack and your saved previews are too small for it, a pop-up offers to recapture them all or clear the old ones.
+- **Previews for tabs you haven't visited**: made in the background from the page's layout until your first visit. If you stop on a tab Chrome has unloaded, it is loaded in the background first.
+- **Revert** button for *Use Ctrl+Tab* in Settings: shows the steps to go back to <kbd>Alt</kbd>+<kbd>Q</kbd>.
+
+### Changed
+- **Sharper previews in Split and Stack**: the large preview has its own high-quality picture, saved as WebP (usually 50 to 100 KB). It loads ahead for the tabs next to the selected one, so you don't see a blurry picture first. Tabs get theirs the next time they are captured. If you use neither style, only the small, light previews are made, as before.
+- **Previews never use more than 10 MB.** When space runs out, the oldest sharp pictures are deleted first, then the oldest small ones.
+- **Smoother Classic tab search**: the remaining cards are built one at a time in spare moments, never while you scroll.
+- Settings feels smoother: short fades between sections and options, and the page no longer shifts when the scrollbar appears.
+
+### Fixed
+- The Settings page no longer flashes when it opens: it starts in your theme and appears once, already filled in.
+- The switcher and both searches always close when you go to another window, app, tab or page, also when they were opened from the address bar or were still opening.
+- Previews are no longer lost when Chrome unloads a tab to save memory, or for unloaded tabs after *Capture all previews now*.
+
+## [0.2.1] - 2026-12-23
+
+Three switcher styles, new styles for tab search and bookmark search, and a redesigned Settings page. Your settings are kept, and the switcher looks the same until you pick other styles.
+
+### Added
+- **Switcher styles** (Settings → *Switcher style*) for <kbd>Alt</kbd>+<kbd>Q</kbd>.
+  - **Classic**: the switcher as it was in 0.2.0. This is the default.
+  - **Arc**: compact cards with a tinted selection. With one row and *Tab title* set to above, the titles sit on the previews.
+  - **Stack**: one large preview of the selected tab, with the title bars of the next tabs behind it. Holds up to 12 tabs.
+  - Theme, accent color, corners, background dim, tab title, keyboard hints and translucency apply to every style.
+- **Tab search styles** (Settings → Tab Search → *Search style*):
+  - **Classic**: the grid of previews. This is the default.
+  - **Split**: a list of results next to one large preview of the selected tab.
+  - **List**: compact rows, grouped by window.
+- **Bookmark search styles** (Settings → Bookmark Search → *Bookmark style*):
+  - **Classic**: the grid of cards. This is the default.
+  - **Columns**: folders side by side. <kbd>→</kbd> opens a folder and <kbd>←</kbd> goes back.
+  - **Folders**: compact rows, grouped by folder.
+- **Separate looks**: tab search and bookmark search can have their own accent color, corners, background dim, translucency, panel opacity and size. Set *Look* to **Custom** on their Settings pages, or keep **Same as Tab Switcher** (the default).
+- **Ctrl+Tab support** (Settings → *Use Ctrl+Tab*): steps to open the switcher with <kbd>Ctrl</kbd>+<kbd>Tab</kbd> instead of Chrome's own tab switching. Chrome needs a one-time manual step for it.
+- **Live previews for Tab Search and Bookmark Search** in Settings, showing your own hotkeys.
+
+### Changed
+- **Redesigned Settings page.** The live preview stays in view next to the settings and looks like the real switcher. In narrow windows it moves above them.
+- Most dropdowns are now one-click buttons, and accent colors are swatches.
+- *Tabs in the switcher* is now *Tabs shown*. *Auto*, *Auto · 2 rows* and *Auto · 3 rows* are now **1 row**, **2 rows** and **3 rows**.
+- *Show keyboard hints*, *Tab title position* and *Corner style* are now *Keyboard hints*, *Tab title* and *Corners*.
+- The Settings page has a slim scrollbar that matches the theme.
+- **Faster switcher**: it does less layout work, reuses its styles between openings, and loads your 12 most recent previews as soon as <kbd>Alt</kbd> is pressed.
+- **Faster tab search and bookmark search**: only the results on screen are built right away, so opening and typing stay smooth with many tabs or bookmarks. Scrolling takes less work too.
+- Large inline tab icons are no longer sent with the tab list; those tabs use the browser's icon cache.
+- Settings changes and the opacity slider only redraw what changed, and scrolling Settings is lighter with a translucent panel.
+
+## [0.2.0] - 2026-11-19
 
 A complete rewrite. Every part of the extension was rebuilt for speed, reliability and a modern look, and a lot of new features were added.
 
@@ -100,5 +167,8 @@ A complete rewrite. Every part of the extension was rebuilt for speed, reliabili
 - Tab search and bookmark search with <kbd>F2</kbd> and <kbd>F4</kbd>.
 - Settings page with theme, highlight color, number of tabs and preview options.
 
-[0.2.0]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/40a337b...HEAD
+[0.2.3]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.2...HEAD
+[0.2.2]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.1...0.2.2
+[0.2.1]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2...0.2.1
+[0.2.0]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/40a337b...0.2
 [0.1]: https://github.com/reapertakumi/Visual-Tab-Switcher/tree/40a337b

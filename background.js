@@ -15,20 +15,25 @@ const SETTINGS_KEY = 'tabSwitcherSettings';
 const MRU_KEY = 'mru';
 const INDEX_KEY = 'shotIdx';          // { [tabId]: [timestamp, url] }
 const SHOT_PREFIX = 's:';
-const MAX_SHOTS = 200;     // ~25 KB each → ~5 MB, well inside storage.local's 10 MB
+const LARGE_PREFIX = 'l:';  // sharper copy for the large preview in Split and Stack, read one at a time
+const MAX_SHOTS = 200;     // ~25 KB each, plus ~50-140 KB for the large copy; makeRoom() keeps the total under MAX_BYTES
+const MAX_BYTES = 10 * 1024 * 1024 - 256 * 1024; // Chrome refuses writes above 10 MB: stay a little below
 const THUMB_WIDTH = 480;
+const LARGE_WIDTH = 1280;
 const CAPTURE_GAP_MS = 550; // Chrome allows at most 2 captureVisibleTab calls per second
 const REFRESH_CHOICES = [10, 30, 60]; // Settings → "Refresh previews" (seconds); default 30
 const MEM_SHOTS = 60;       // previews kept in memory; the rest are read from storage on demand
 const MAX_MRU = 500;
+const MAX_INLINE_ICON = 2048; // longer data: icons slow the open message down; the browser's icon cache has them
 
 const mem = {
   mru: [],
-  index: {},              // tabId -> [ts, url]
+  index: {},              // tabId -> [ts, url, 1 if it has a large copy]
   shots: new Map(),       // tabId -> dataUrl (memory cache)
   overlayTabs: new Set(), // tabs currently showing the switcher
   lastShow: new Map(),    // tabId -> when the switcher was last opened there
   bulk: null,             // running "capture all previews" job: { done, total, stop }
+  noImage: new Set(),     // tabs whose page image was already looked for
   settings: null
 };
 
@@ -60,10 +65,12 @@ const ready = (async () => {
 
 async function relinkOrphans(orphanIds, tabs) {
   const byUrl = new Map();
+  const byId = { ...mem.index };
   for (const t of tabs) if (t.url && !mem.index[t.id] && !byUrl.has(t.url)) byUrl.set(t.url, t.id);
   const keys = orphanIds.map(id => SHOT_PREFIX + id);
   const data = await chrome.storage.local.get(keys).catch(() => ({}));
   const toSet = {};
+  const moved = [];
   for (const id of orphanIds) {
     const entry = mem.index[id];
     const target = entry && byUrl.get(entry[1]);
@@ -73,11 +80,22 @@ async function relinkOrphans(orphanIds, tabs) {
       byUrl.delete(entry[1]);
       mem.index[target] = entry;
       toSet[SHOT_PREFIX + target] = shot;
+      moved.push([id, target]);
     }
   }
   toSet[INDEX_KEY] = mem.index;
   await chrome.storage.local.remove(keys).catch(() => {});
   await chrome.storage.local.set(toSet).catch(() => {});
+  // Large copies one by one, each removed before it's stored again, so there's never a second copy of everything.
+  const movedIds = new Set(moved.map(([id]) => id));
+  await chrome.storage.local.remove(orphanIds.filter(id => !movedIds.has(id)).map(id => LARGE_PREFIX + id)).catch(() => {});
+  for (const [id, target] of moved) {
+    const large = (await chrome.storage.local.get(LARGE_PREFIX + id).catch(() => ({})))[LARGE_PREFIX + id];
+    if (!large) continue;
+    await chrome.storage.local.remove(LARGE_PREFIX + id).catch(() => {});
+    // Captured again or closed meanwhile: the old picture is no longer wanted.
+    if (mem.index[target] === byId[id]) await chrome.storage.local.set({ [LARGE_PREFIX + target]: large }).catch(() => {});
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -181,14 +199,20 @@ function capture(windowId, opts = {}) {
   return captureQueue;
 }
 
+// Only these two styles show a preview large enough to need the sharp copy.
+const wantsSharp = s => s.searchStyle === 'split' || s.switcherStyle === 'stack';
+
 async function doCapture(windowId, { force = false, attempt = 0, onlyTabId = null, ifOlderThan = 0 } = {}) {
   let tab;
   try { [tab] = await chrome.tabs.query({ active: true, windowId }); } catch (_) { return; }
   if (!tab || tab.discarded || mem.overlayTabs.has(tab.id) || isUncapturable(tab.url)) return;
   if (onlyTabId !== null && tab.id !== onlyTabId) return;
+  const settings = await getSettings();
+  if (settings.showPreviews === false) return;
+  const sharp = wantsSharp(settings);
   if (ifOlderThan) {
     const entry = mem.index[tab.id];
-    if (entry && entry[1] === tab.url && Date.now() - entry[0] < ifOlderThan) return; // still fresh
+    if (entry && entry[1] === tab.url && Date.now() - entry[0] < ifOlderThan && (entry[2] || !sharp)) return; // still fresh
   }
 
   // Still loading: try again shortly; after a few tries take what's there.
@@ -210,7 +234,7 @@ async function doCapture(windowId, { force = false, attempt = 0, onlyTabId = nul
   const startedAt = Date.now();
   try {
     lastCaptureAt = startedAt;
-    dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 70 });
+    dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: sharp ? 90 : 70 });
   } catch (_) {
     // Usually a transient failure (window busy, rate limit): retry a couple of times.
     if (attempt < 2) scheduleCapture(windowId, 1000, { force, attempt: attempt + 1 });
@@ -229,13 +253,60 @@ async function doCapture(windowId, { force = false, attempt = 0, onlyTabId = nul
   const shownAt = mem.lastShow.get(tab.id) || 0;
   if (shownAt && shownAt <= finishedAt && finishedAt - shownAt < 1500) return;
 
-  try { dataUrl = await shrink(dataUrl); } catch (_) { /* keep original */ }
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+    dataUrl = await encode(bitmap, THUMB_WIDTH, 'image/jpeg', 0.72);
+  } catch (_) { /* keep original */ }
 
   remember(tab.id, dataUrl);
-  mem.index[tab.id] = [Date.now(), tab.url || ''];
+  const entry = mem.index[tab.id] = [Date.now(), tab.url || ''];
   const removed = pruneShots();
-  chrome.storage.local.set({ [SHOT_PREFIX + tab.id]: dataUrl, [INDEX_KEY]: mem.index }).catch(() => {});
-  if (removed.length) chrome.storage.local.remove(removed.map(id => SHOT_PREFIX + id)).catch(() => {});
+  if (removed.length) chrome.storage.local.remove(removed.flatMap(id => [SHOT_PREFIX + id, LARGE_PREFIX + id])).catch(() => {});
+  await store(tab.id, entry, SHOT_PREFIX, dataUrl);
+
+  // The large copy comes last: WebP is ~40% smaller than JPEG at better quality, but slower to make.
+  const large = sharp && bitmap ? await encode(bitmap, LARGE_WIDTH, 'image/webp', 0.8).catch(() => null) : null;
+  if (bitmap) bitmap.close();
+  if (large) {
+    entry[2] = 1;
+    await store(tab.id, entry, LARGE_PREFIX, large);
+  } else {
+    chrome.storage.local.remove(LARGE_PREFIX + tab.id).catch(() => {}); // an earlier one is outdated now
+  }
+}
+
+async function store(tabId, entry, prefix, dataUrl) {
+  await makeRoom(dataUrl.length, tabId).catch(() => {});
+  if (mem.index[tabId] !== entry) return; // closed meanwhile
+  await chrome.storage.local.set({ [prefix + tabId]: dataUrl, [INDEX_KEY]: mem.index }).catch(() => {});
+}
+
+// Deletes the oldest pictures until `bytes` more fit: large copies first, so
+// old tabs keep their small preview as long as possible, then the small ones.
+async function makeRoom(bytes, keepId) {
+  const local = chrome.storage.local;
+  let used = await local.getBytesInUse(null);
+  if (used + bytes <= MAX_BYTES) return;
+  // Pictures no tab refers to any more (the worker was stopped halfway through a clean-up).
+  const lost = (local.getKeys ? await local.getKeys() : []).filter(k => /^[sl]:/.test(k) && !mem.index[k.slice(2)]);
+  if (lost.length) await local.remove(lost);
+  used = await local.getBytesInUse(null);
+
+  const target = MAX_BYTES - bytes - 512 * 1024; // some extra, so this doesn't run on every capture
+  const oldest = Object.keys(mem.index).filter(id => Number(id) !== keepId).sort((a, b) => mem.index[a][0] - mem.index[b][0]);
+  const doomed = [];
+  for (const prefix of [LARGE_PREFIX, SHOT_PREFIX]) {
+    for (const id of oldest) {
+      if (used <= target) break;
+      const size = await local.getBytesInUse(prefix + id);
+      if (!size) continue;
+      used -= size;
+      doomed.push(prefix + id);
+      if (prefix === SHOT_PREFIX) { delete mem.index[id]; mem.shots.delete(Number(id)); }
+    }
+  }
+  if (doomed.length) await local.remove(doomed);
 }
 
 function pruneShots() {
@@ -247,12 +318,28 @@ function pruneShots() {
   return removed;
 }
 
+// Unloading a tab (Memory Saver, or after "capture all") gives it a new id: its pictures move along.
+async function moveShot(from, to) {
+  const entry = mem.index[from];
+  if (!entry || mem.index[to]) { dropShot(from); return; }
+  delete mem.index[from];
+  mem.index[to] = entry;
+  if (mem.shots.has(from)) { remember(to, mem.shots.get(from)); mem.shots.delete(from); }
+  persistIndex();
+  for (const prefix of [SHOT_PREFIX, LARGE_PREFIX]) {
+    const shot = (await chrome.storage.local.get(prefix + from).catch(() => ({})))[prefix + from];
+    if (!shot) continue;
+    await chrome.storage.local.remove(prefix + from).catch(() => {});
+    if (mem.index[to] === entry) await chrome.storage.local.set({ [prefix + to]: shot }).catch(() => {}); // not closed or captured again meanwhile
+  }
+}
+
 function dropShot(tabId) {
   mem.shots.delete(tabId);
   if (mem.index[tabId]) {
     delete mem.index[tabId];
     persistIndex();
-    chrome.storage.local.remove(SHOT_PREFIX + tabId).catch(() => {});
+    chrome.storage.local.remove([SHOT_PREFIX + tabId, LARGE_PREFIX + tabId]).catch(() => {});
   }
 }
 
@@ -287,9 +374,10 @@ function reportBulk() {
 async function captureAllTabs() {
   if (mem.bulk) return;
   await ready;
+  if ((await getSettings()).showPreviews === false) return;
   const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
   const focused = windows.find(w => w.focused) || windows[0];
-  const restore = windows.map(w => ({ windowId: w.id, tabId: (w.tabs.find(t => t.active) || {}).id }));
+  const restore = windows.map(w => ({ windowId: w.id, minimized: w.state === 'minimized', tabId: (w.tabs.find(t => t.active) || {}).id }));
   const mruBefore = mem.mru.slice();
 
   // Every capturable tab, starting with the focused window.
@@ -297,13 +385,13 @@ async function captureAllTabs() {
   const todo = [];
   for (const w of ordered) for (const t of w.tabs) if (!isUncapturable(t.url || t.pendingUrl)) todo.push(t);
 
-  const job = { done: 0, total: todo.length, stop: false };
+  const job = { done: 0, total: todo.length, stop: false, mru: mruBefore };
   mem.bulk = job;
   reportBulk();
   const rediscard = [];
   try {
     for (const t of todo) {
-      if (job.stop) break;
+      if (job.stop || (await getSettings()).showPreviews === false) break;
       const tab = await chrome.tabs.get(t.id).catch(() => null);
       if (tab) {
         if (tab.discarded) rediscard.push(tab.id);
@@ -323,8 +411,9 @@ async function captureAllTabs() {
     // Put everything back.
     for (const r of restore) {
       if (r.tabId !== undefined) await chrome.tabs.update(r.tabId, { active: true }).catch(() => {});
+      if (r.minimized) await chrome.windows.update(r.windowId, { state: 'minimized' }).catch(() => {});
     }
-    if (focused) await chrome.windows.update(focused.id, { focused: true }).catch(() => {});
+    if (focused && focused.state !== 'minimized') await chrome.windows.update(focused.id, { focused: true }).catch(() => {});
     for (const id of rediscard) await chrome.tabs.discard(id).catch(() => {});
     await sleep(300); // let the activation events from restoring arrive (ignored while bulk is set)
     const live = new Set((await chrome.tabs.query({}).catch(() => [])).map(t => t.id));
@@ -337,19 +426,19 @@ async function captureAllTabs() {
   }
 }
 
-async function shrink(dataUrl) {
-  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
-  const scale = Math.min(1, THUMB_WIDTH / bitmap.width);
+async function encode(bitmap, width, type, quality) {
+  const scale = Math.min(1, width / bitmap.width);
   const w = Math.max(1, Math.round(bitmap.width * scale));
   const h = Math.max(1, Math.round(bitmap.height * scale));
   const canvas = new OffscreenCanvas(w, h);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
+  const ctx = canvas.getContext('2d');
+  if (width === LARGE_WIDTH) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  const blob = await canvas.convertToBlob({ type, quality });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return 'data:image/jpeg;base64,' + btoa(bin);
+  return `data:${type};base64,` + btoa(bin);
 }
 
 async function getShots(tabIds) {
@@ -369,6 +458,189 @@ async function getShots(tabIds) {
   return out;
 }
 
+
+// The browser can't screenshot a tab in the background. Until you visit one, its
+// preview is redrawn here from the page's own layout: boxes, text and images.
+let imageQueue = Promise.resolve();
+const loadingTabs = new Set();
+
+function findPageImages(ids, forTab) {
+  for (const id of ids) {
+    if (mem.index[id] || mem.noImage.has(id)) continue;
+    mem.noImage.add(id);
+    imageQueue = imageQueue.then(() => pageImage(id, forTab)).catch(() => {});
+  }
+}
+
+// You stopped on a tab without a preview: also load it if the browser had unloaded it.
+async function fetchShot(tabId, forTab) {
+  const tab = await chrome.tabs.get(tabId);
+  if (mem.index[tabId] || loadingTabs.has(tabId) || isUncapturable(tab.url || tab.pendingUrl)) return;
+  loadingTabs.add(tabId); // its own turn, ahead of the queue
+  try {
+    if (tab.discarded) {
+      await chrome.tabs.reload(tabId);
+      await sleep(300);
+      await waitForLoad(tabId);
+      await sleep(500); // pages that draw themselves with scripts
+    }
+    await pageImage(tabId, forTab);
+  } finally {
+    loadingTabs.delete(tabId);
+  }
+}
+
+async function pageImage(tabId, forTab) {
+  const tab = await chrome.tabs.get(tabId);
+  if (tab.discarded || isUncapturable(tab.url)) { mem.noImage.delete(tabId); return; }
+  // A frozen or still loading tab may not answer: don't let it hold up the others, ask again another time.
+  const [found] = await Promise.race([
+    chrome.scripting.executeScript({ target: { tabId }, func: describePage, args: [(forTab && forTab.width) || 1280, (forTab && forTab.height) || 800] }),
+    sleep(3000).then(() => [])
+  ]);
+  if (!found) mem.noImage.delete(tabId);
+  const page = found && found.result;
+  if (!page) return;
+  const bitmap = await drawPage(page) || await fetchBitmap(page.image, 200);
+  if (!bitmap) return;
+  try {
+    const small = await encode(bitmap, THUMB_WIDTH, 'image/jpeg', 0.72);
+    const large = wantsSharp(await getSettings()) ? await encode(bitmap, LARGE_WIDTH, 'image/webp', 0.8) : null;
+    if (mem.index[tabId] || !(await chrome.tabs.get(tabId).catch(() => null))) return; // captured or closed meanwhile
+    // Time 0: never counts as fresh, so the first visit replaces it.
+    const entry = mem.index[tabId] = [0, tab.url];
+    if (large) entry[2] = 1;
+    remember(tabId, small);
+    await store(tabId, entry, SHOT_PREFIX, small);
+    if (large) await store(tabId, entry, LARGE_PREFIX, large);
+    if (forTab) deliver(forTab, { action: 'shots', shots: { [tabId]: small } });
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function fetchBitmap(url, minWidth = 1) {
+  if (!url || !/^(https:|data:image\/)/.test(url)) return null;
+  try {
+    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(2500) });
+    if (!res.ok || Number(res.headers.get('content-length')) > 5e6) return null;
+    const bitmap = await createImageBitmap(await res.blob());
+    if (bitmap.width >= minWidth) return bitmap;
+    bitmap.close();
+  } catch (_) { /* no image */ }
+  return null;
+}
+
+// Runs inside the page (so it can't use anything from this file): what's on its first screen.
+function describePage(width, height) {
+  // A tab loaded in the background again has no size at all: lend it one while it's measured.
+  const html = document.documentElement;
+  const sized = innerWidth >= 200;
+  const before = html.getAttribute('style');
+  if (!sized) html.style.setProperty('width', width + 'px', 'important');
+  const W = sized ? html.clientWidth : width, H = sized ? innerHeight : height, end = performance.now() + 150;
+  const meta = document.querySelector('meta[property="og:image"],meta[name="og:image"],meta[name="twitter:image"],meta[property="twitter:image"]');
+  const abs = u => { try { return new URL(u, document.baseURI).href; } catch (_) { return ''; } };
+  const out = { W, H, items: [], image: meta ? abs(meta.content) : '' };
+  if (!document.body) return out;
+  const solid = c => !!c && c !== 'transparent' && !/^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c);
+  const root = getComputedStyle(document.documentElement);
+  const body = getComputedStyle(document.body);
+  out.bg = [body, root].map(s => s.backgroundColor).find(solid) || (/^dark/.test(root.colorScheme) ? '#121212' : '#fff');
+  // `right`: where a box around this cuts its content off.
+  const walk = (node, cs, right) => {
+    for (const c of node.childNodes) {
+      if (out.items.length > 1500 || performance.now() > end) return;
+      if (c.nodeType === 3) {
+        const text = c.data.replace(/\s+/g, ' ').trim();
+        if (!text || cs.visibility !== 'visible') continue;
+        const range = document.createRange();
+        range.selectNodeContents(c);
+        const lines = [...range.getClientRects()].filter(r => r.width > 2 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W).slice(0, 20);
+        if (lines.length) {
+          out.items.push({ t: cs.textTransform === 'uppercase' ? text.toUpperCase().slice(0, 1500) : text.slice(0, 1500), lines: lines.map(r => [r.left, r.top, r.width, r.height]), right,
+            font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, color: cs.color });
+        }
+      } else if (c.nodeType === 1 && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|IFRAME|VTS-SWITCHER-ROOT)$/i.test(c.tagName)) {
+        const s = getComputedStyle(c);
+        if (s.display === 'none' || s.opacity === '0' || (s.display !== 'contents' && !c.checkVisibility())) continue; // also closed <details>
+        const r = c.getBoundingClientRect();
+        if (r.top > H || (r.width <= 2 && r.height <= 2 && s.overflow !== 'visible')) continue; // below the screen, or only for screen readers
+        if (s.visibility === 'visible' && r.width > 2 && r.height > 0 && r.bottom > 0 && r.left < W && r.right > 0) {
+          const box = { x: r.left, y: r.top, w: r.width, h: r.height, r: parseFloat(s.borderTopLeftRadius) || 0 };
+          if (s.borderTopLeftRadius.endsWith('%')) box.r = Math.min(r.width, r.height) / 2;
+          const border = parseFloat(s.borderBottomWidth) > 0 && s.borderBottomStyle !== 'none' && solid(s.borderBottomColor);
+          const bgImage = /^url\("(.+?)"\)/.exec(s.backgroundImage);
+          if (solid(s.backgroundColor) && (s.maskImage || 'none') === 'none') out.items.push({ ...box, fill: s.backgroundColor });
+          if (border) out.items.push({ ...box, line: s.borderBottomColor, all: parseFloat(s.borderTopWidth) > 0 });
+          if (c.tagName === 'IMG') out.items.push({ ...box, src: abs(c.currentSrc || c.src), fit: s.objectFit });
+          else if (c.tagName === 'VIDEO' && c.poster) out.items.push({ ...box, src: c.poster, fit: 'cover' });
+          else if (bgImage && r.width > 40 && r.height > 40) out.items.push({ ...box, src: abs(bgImage[1]), fit: 'cover' });
+        }
+        const edge = s.overflowX === 'visible' || s.display === 'contents' ? right : Math.min(right, r.right);
+        if (c.shadowRoot) walk(c.shadowRoot, s, edge);
+        walk(c, s, edge);
+      }
+    }
+  };
+  try {
+    walk(document.body, body, W);
+  } finally {
+    if (!sized) { if (before === null) html.removeAttribute('style'); else html.setAttribute('style', before); }
+  }
+  return out;
+}
+
+async function drawPage(page) {
+  // Nearly empty (still loading, or drawn on a canvas): not worth showing.
+  if (!page.bg || page.items.filter(i => i.t).length < 3) return null;
+  const pictures = page.items.filter(i => i.src).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12);
+  await Promise.all(pictures.map(async i => { i.bitmap = await fetchBitmap(i.src); }));
+  const scale = LARGE_WIDTH / page.W;
+  const canvas = new OffscreenCanvas(LARGE_WIDTH, Math.max(1, Math.round(page.H * scale)));
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = page.bg;
+  ctx.fillRect(0, 0, page.W, page.H);
+  ctx.textBaseline = 'middle';
+  for (const i of page.items) {
+    if (i.t) {
+      ctx.font = i.font;
+      ctx.fillStyle = i.color;
+      // Break the text over the lines the page had.
+      const words = i.t.split(' ');
+      i.lines.forEach(([x, y, w, h], n) => {
+        let line = '';
+        const last = n === i.lines.length - 1;
+        while (words.length && (last || !line || ctx.measureText(line + ' ' + words[0]).width <= w + 3)) line += (line ? ' ' : '') + words.shift();
+        if (!line || x >= i.right) return;
+        const cut = x + w > i.right + 1;
+        if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(0, y, i.right, h); ctx.clip(); }
+        ctx.fillText(line, x, y + h / 2, w + 3);
+        if (cut) ctx.restore();
+      });
+      continue;
+    }
+    ctx.beginPath();
+    ctx.roundRect(i.x, i.y, i.w, i.h, Math.min(i.r, i.w / 2, i.h / 2));
+    if (i.fill) { ctx.fillStyle = i.fill; ctx.fill(); }
+    else if (i.line) {
+      ctx.strokeStyle = i.line;
+      if (!i.all) { ctx.beginPath(); ctx.moveTo(i.x, i.y + i.h - 0.5); ctx.lineTo(i.x + i.w, i.y + i.h - 0.5); }
+      ctx.stroke();
+    } else if (i.bitmap) {
+      const { width: bw, height: bh } = i.bitmap;
+      const k = i.fit === 'cover' ? Math.max(i.w / bw, i.h / bh) : i.fit === 'contain' ? Math.min(i.w / bw, i.h / bh) : 0;
+      const dw = k ? bw * k : i.w, dh = k ? bh * k : i.h;
+      ctx.save();
+      ctx.clip();
+      ctx.drawImage(i.bitmap, i.x + (i.w - dw) / 2, i.y + (i.h - dh) / 2, dw, dh);
+      ctx.restore();
+      i.bitmap.close();
+    }
+  }
+  return canvas.transferToImageBitmap();
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -400,15 +672,13 @@ async function buildTabList(currentTab) {
   if (settings.hideInternalPages) {
     list = list.filter(t => t.id === currentTabId || !isInternalPage(t.url || t.pendingUrl));
   }
-  const max = parseInt(settings.maxTabs, 10);
-  if (max > 0) list = list.slice(0, max);
   return list.map(t => ({
     id: t.id,
     windowId: t.windowId,
     win: windowNo.get(t.windowId),
     title: t.title || '',
     url: t.url || t.pendingUrl || '',
-    favIconUrl: t.favIconUrl || '',
+    favIconUrl: t.favIconUrl && (t.favIconUrl.length <= MAX_INLINE_ICON || !t.favIconUrl.startsWith('data:')) ? t.favIconUrl : '',
     pinned: t.pinned,
     audible: t.audible && !(t.mutedInfo && t.mutedInfo.muted)
   }));
@@ -469,7 +739,8 @@ async function openSwitcher(direction, fromTab) {
   const msg = { action: 'show', tabs, currentTabId: tab.id, currentWindowId: tab.windowId, direction };
   let shown = await deliver(tab, msg);
   if (!shown && !isOwnPage(tab.url) && (await injectContentScript(tab.id))) shown = await sendToTab(tab.id, msg);
-  if (!shown) return quickSwitch(tab, tabs, direction); // page can't host the overlay (chrome://, Web Store…)
+  const max = parseInt((await getSettings()).maxTabs, 10) || tabs.length;
+  if (!shown) return quickSwitch(tab, tabs.slice(0, max), direction); // page can't host the overlay (chrome://, Web Store…)
 }
 
 function quickSwitch(tab, tabs, direction) {
@@ -535,17 +806,29 @@ const handlers = {
     return { tabs, currentTabId: tab ? tab.id : null, currentWindowId: tab ? tab.windowId : null };
   },
   // The overlay asks only for the previews of the cards it is showing.
-  async getShots(msg) {
+  async getShots(msg, sender) {
     await ready;
     const settings = await getSettings();
     if (settings.showPreviews === false || !Array.isArray(msg.ids)) return { shots: {} };
-    return { shots: await getShots(msg.ids.slice(0, 40)) };
+    const ids = msg.ids.slice(0, 150);
+    const shots = await getShots(ids);
+    findPageImages(ids, sender.tab);
+    return { shots };
+  },
+  // Split and Stack: the large preview of the selected tab.
+  async getLargeShot(msg) {
+    await ready;
+    const settings = await getSettings();
+    if (settings.showPreviews === false || !mem.index[msg.id]) return { shot: null };
+    const key = LARGE_PREFIX + msg.id;
+    return { shot: (await chrome.storage.local.get(key))[key] || null };
   },
   async getBookmarks() {
     return flattenBookmarks(await chrome.bookmarks.getTree());
   },
-  activateTab(msg) {
-    activateTab(msg.tabId, msg.windowId);
+  activateTab(msg, sender) {
+    const sameWindow = sender.tab && sender.tab.windowId === msg.windowId;
+    activateTab(msg.tabId, sameWindow ? undefined : msg.windowId);
     return { ok: true };
   },
   async closeTab(msg) {
@@ -566,7 +849,31 @@ const handlers = {
     mem.settings = null;
     mem.index = {};
     mem.shots.clear();
+    mem.noImage.clear();
     mem.lastShow.clear();
+    return { ok: true };
+  },
+  // You stopped on a tab without a preview in the switcher or tab search.
+  async fetchShot(msg, sender) {
+    await ready;
+    if ((await getSettings()).showPreviews !== false) fetchShot(msg.id, sender.tab).catch(() => {});
+    return { ok: true };
+  },
+  // Settings: how many open tabs have only the small preview.
+  async lowShots() {
+    await ready;
+    const tabs = await chrome.tabs.query({});
+    return { count: tabs.filter(t => mem.index[t.id] && !mem.index[t.id][2] && !isUncapturable(t.url)).length };
+  },
+  // Settings → "Clear previews".
+  async clearShots() {
+    await ready;
+    const ids = Object.keys(mem.index);
+    mem.index = {};
+    mem.shots.clear();
+    mem.noImage.clear();
+    await chrome.storage.local.remove(ids.flatMap(id => [SHOT_PREFIX + id, LARGE_PREFIX + id]));
+    await chrome.storage.local.set({ [INDEX_KEY]: mem.index });
     return { ok: true };
   },
   // Settings → "Capture all previews now".
@@ -584,15 +891,20 @@ const handlers = {
   // Alt was just pressed (probably about to press Q): grab a fresh screenshot
   // of the tab you're leaving while the page is still clean.
   prepare(msg, sender) {
+    // Have the most recent previews in memory by the time the switcher asks for them.
+    ready.then(() => getShots(mem.mru.slice(0, 12)));
     if (sender.tab && sender.tab.active) {
       capture(sender.tab.windowId, { force: true, onlyTabId: sender.tab.id, ifOlderThan: refreshMs() });
     }
     return { ok: true };
   },
-  overlayState(msg, sender) {
+  async overlayState(msg, sender) {
     if (!sender.tab) return { ok: true };
     if (msg.visible) {
       mem.overlayTabs.add(sender.tab.id);
+      // You left while it was opening: tell it to close again.
+      const win = await chrome.windows.get(sender.tab.windowId).catch(() => null);
+      if (!sender.tab.active || (win && !win.focused)) return { ok: true, close: true };
     } else {
       mem.overlayTabs.delete(sender.tab.id);
       mem.lastShow.delete(sender.tab.id); // overlay is gone: the page is clean again
@@ -617,6 +929,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // ---------------------------------------------------------------------------
 
 chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  // The tab you left closes its switcher itself when it's hidden; this makes sure of it.
+  for (const id of mem.overlayTabs) {
+    if (id !== tabId) chrome.tabs.get(id).then(t => { if (t.windowId === windowId) deliver(t, { action: 'close' }); }, () => {});
+  }
   await ready;
   if (mem.bulk) return; // "capture all" is flipping through tabs: not real use
   touch(tabId);
@@ -624,7 +940,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
 });
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
-  if (info.status === 'loading') mem.overlayTabs.delete(tabId);
+  if (info.status === 'loading') { mem.overlayTabs.delete(tabId); mem.noImage.delete(tabId); }
   if (!tab.active || mem.bulk) return;
   if (info.status === 'complete') scheduleCapture(tab.windowId, 500);
   // Single-page apps (YouTube, Gmail…) change the URL without reloading.
@@ -637,6 +953,7 @@ chrome.tabs.onRemoved.addListener(async tabId => {
   if (i !== -1) { mem.mru.splice(i, 1); persistMru(); }
   mem.overlayTabs.delete(tabId);
   mem.lastShow.delete(tabId);
+  mem.noImage.delete(tabId);
   dropShot(tabId);
 });
 
@@ -644,10 +961,16 @@ chrome.tabs.onReplaced.addListener(async (added, removed) => {
   await ready;
   const i = mem.mru.indexOf(removed);
   if (i !== -1) { mem.mru[i] = added; persistMru(); }
-  dropShot(removed);
+  if (mem.bulk) { const j = mem.bulk.mru.indexOf(removed); if (j !== -1) mem.bulk.mru[j] = added; } // the order it restores
+  await moveShot(removed, added);
 });
 
 chrome.windows.onFocusChanged.addListener(async windowId => {
+  // Close the switcher in the windows you left. Pages notice this themselves,
+  // except when the address bar had the focus.
+  chrome.tabs.query({ active: true }).then(tabs => {
+    for (const t of tabs) if (t.windowId !== windowId && !t.discarded) deliver(t, { action: 'close' });
+  }, () => {});
   if (windowId === chrome.windows.WINDOW_ID_NONE) return;
   await ready;
   if (mem.bulk) return;

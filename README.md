@@ -1,431 +1,255 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="112" alt="Visual Tab Switcher icon">
+<img src="icons/icon128.png" width="96" alt="">
 
 # Visual Tab Switcher
 
-**See every tab. Switch in a keystroke.**
+**Hold Alt, tap Q, and see your tabs before you switch.**
 
-Press <kbd>Alt</kbd>+<kbd>Q</kbd> to switch tabs with live previews, <kbd>F2</kbd> to search every open tab and <kbd>F4</kbd> to browse your bookmarks, all from the keyboard.
+Tab previews, tab search and bookmark search for Chrome, all from the keyboard.
 
-[**Get it on the Chrome Web Store**](https://chromewebstore.google.com/detail/visual-tab-switcher/bbigihlnllkbgknaafnndekbjekkkcgk) · [Report a bug](https://github.com/reapertakumi/Visual-Tab-Switcher/issues)
+[**Add to Chrome**](https://chromewebstore.google.com/detail/visual-tab-switcher/bbigihlnllkbgknaafnndekbjekkkcgk) · [What's new](CHANGELOG.md) · [Report a bug](https://github.com/reapertakumi/Visual-Tab-Switcher/issues)
 
-<img src="store-assets/screenshot-1-switcher.png" width="820" alt="The Alt+Q switcher showing live previews of recent tabs">
+<img src="store-assets/screenshots/switcher-arc.png" width="860" alt="The switcher in the Arc style, with ten tab previews in two rows">
 
 </div>
 
-> [!NOTE]
-> Visual Tab Switcher is in active development. Found a bug or have an idea? Please [open an issue](https://github.com/reapertakumi/Visual-Tab-Switcher/issues).
+## Three keys to know
 
----
-
-## Table of contents
-
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Keyboard and mouse reference](#keyboard-and-mouse-reference)
-- [Tab search](#tab-search)
-- [Bookmark search](#bookmark-search)
-- [Tab previews](#tab-previews)
-- [Settings](#settings)
-- [Privacy](#privacy)
-- [Permissions](#permissions)
-- [Known limitations](#known-limitations)
-- [Troubleshooting](#troubleshooting)
-- [Browser support](#browser-support)
-- [Project structure](#project-structure)
-- [Development](#development)
-- [Changelog](#changelog)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-
----
-
-## Features
-
-### Switch tabs visually: <kbd>Alt</kbd>+<kbd>Q</kbd>
-
-- **Live previews** of your most recently used tabs, newest first.
-- **Every window at once.** Tabs from other windows are mixed into the same recent-first list and marked with a **Window 2** badge, so you always know where a tab lives. Switching to one brings its window to the front.
-- **Hold, tap, release.** Hold <kbd>Alt</kbd>, tap <kbd>Q</kbd> to move, let go of <kbd>Alt</kbd> to switch. A quick tap of <kbd>Alt</kbd>+<kbd>Q</kbd> jumps straight back to your previous tab.
-- **The mouse never steals the selection.** Hovering a card only brightens it and reveals its ✕. Only the keyboard moves the selection.
-- **Close without leaving.** Click ✕, middle-click a card, or press <kbd>Delete</kbd>.
-- **Sized for your screen.** Cards keep a fixed size and the switcher shows exactly as many as fit, in one, two or three rows. Nothing is ever cut off.
-
-### Find any tab instantly: <kbd>F2</kbd>
-
-- Type a few letters: every word is matched against tab **titles and addresses**, with matches highlighted.
-- On any page, <kbd>F2</kbd> searches **all windows**. From inside the <kbd>Alt</kbd>+<kbd>Q</kbd> switcher, it searches **just the current window**.
-- Results fill your screen in a grid and scroll for more.
-
-### Bookmarks, folder by folder: <kbd>F4</kbd>
-
-- Shows your bookmarks **in the same order as your bookmark bar**.
-- **Folders are cards** with their bookmark count. Press <kbd>Enter</kbd> to open one.
-- **Tab completion for folders:** type `/wo`, press <kbd>Tab</kbd> and it becomes `/Work/`.
-- **Search inside a folder:** `/Work/report`.
-
-### Make it yours
-
-- Light, dark or system theme, and nine accent colors.
-- **Translucent panel** (frosted glass) with adjustable opacity.
-- Background dim, corner style, card size, title position and optional keyboard hints.
-- **Live preview** of every style change in Settings.
-- A **guided setup** on first install that lets you try everything right on the page.
-
-### Fast and private
-
-- No build step, no frameworks, no remote code.
-- Pages only get a tiny keyboard listener; the switcher is built only when you open it.
-- Previews are small thumbnails stored **only on your computer**. No accounts, no analytics, no tracking.
-
----
-
-## Screenshots
-
-| Switch tabs (<kbd>Alt</kbd>+<kbd>Q</kbd>) | Search tabs (<kbd>F2</kbd>) | Search bookmarks (<kbd>F4</kbd>) |
-| :---: | :---: | :---: |
-| <img src="store-assets/screenshot-1-switcher.png" width="280" alt="Alt+Q switcher"> | <img src="store-assets/screenshot-2-search.png" width="280" alt="Tab search"> | <img src="store-assets/screenshot-3-bookmarks.png" width="280" alt="Bookmark search with folder completion"> |
-
----
-
-## Installation
-
-### From the store
-
-| Store | Link |
+| Key | What it opens |
 | --- | --- |
-| Chrome Web Store | [Visual Tab Switcher](https://chromewebstore.google.com/detail/visual-tab-switcher/bbigihlnllkbgknaafnndekbjekkkcgk) |
-| Microsoft Edge Add-ons | Coming soon. Until then, Edge can install it from the Chrome Web Store (allow extensions from other stores when Edge asks). |
+| <kbd>Alt</kbd>+<kbd>Q</kbd> | **The switcher:** your recent tabs from every window, newest first |
+| <kbd>F2</kbd> | **Tab search:** find an open tab by its title or address |
+| <kbd>F4</kbd> | **Bookmark search:** find a bookmark, or browse your folders |
 
-After installing, a short setup opens: try <kbd>Alt</kbd>+<kbd>Q</kbd>, <kbd>F2</kbd> and <kbd>F4</kbd> right on the page, pick your theme, accent color and layout, and capture all tab previews. Run it again anytime from Settings → *Run setup again*.
+Your data stays yours: there is no account, no tracking and no ads.
 
-### Install from source (developer mode)
+**On this page:** [Install](#install) · [Switch tabs](#switch-tabs) · [Search tabs](#search-tabs) · [Search bookmarks](#search-bookmarks) · [Make it yours](#make-it-yours) · [Keyboard reference](#keyboard-reference) · [Privacy](#privacy) · [Help](#help) · [For developers](#for-developers)
 
-1. Download or clone this repository:
+## Install
+
+Get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/visual-tab-switcher/bbigihlnllkbgknaafnndekbjekkkcgk). A short setup then lets you try the keys and pick a look.
+
+It needs Chrome 116 or newer, or a similarly recent Edge, Brave, Vivaldi or Opera.
+
+<details>
+<summary><b>Install from source</b></summary>
+
+1. Download this repository as a ZIP and unzip it, or clone it:
    ```bash
    git clone https://github.com/reapertakumi/Visual-Tab-Switcher.git
    ```
-2. Open `chrome://extensions` (Edge: `edge://extensions`).
-3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and select the `Visual-Tab-Switcher` folder.
-5. The setup opens automatically. Follow it, or skip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the `Visual-Tab-Switcher` folder.
 
-> [!TIP]
-> Pages that were already open before installing work right away: the extension adds itself to them automatically.
+</details>
 
----
+## Switch tabs
 
-## Quick start
+1. Hold <kbd>Alt</kbd> and tap <kbd>Q</kbd> to open the switcher.
+2. Tap <kbd>Q</kbd> again to move to the next tab.
+3. Release <kbd>Alt</kbd> to switch.
 
-1. **Hold** <kbd>Alt</kbd> and **tap** <kbd>Q</kbd>. The switcher opens with your recent tabs.
-2. Keep holding <kbd>Alt</kbd> and tap <kbd>Q</kbd> again to move to the next tab.
-3. **Let go** of <kbd>Alt</kbd> to switch.
+To jump back to your previous tab, tap <kbd>Alt</kbd>+<kbd>Q</kbd> once, quickly.
 
-That's it. Press <kbd>F2</kbd> to search your tabs and <kbd>F4</kbd> to search your bookmarks.
+Press <kbd>Delete</kbd> to close the selected tab. With the mouse, click a tab to open it, or middle-click it to close it.
 
-> [!IMPORTANT]
-> While you're holding <kbd>Alt</kbd>, press <kbd>Q</kbd> (not <kbd>Tab</kbd>) to move: <kbd>Alt</kbd>+<kbd>Tab</kbd> is taken by Windows itself. Once you release <kbd>Alt</kbd>, <kbd>Tab</kbd> works too.
+### Pick a style
 
----
+<table>
+<tr>
+<td width="50%"><img src="store-assets/screenshots/switcher-classic.png" alt="Classic style: one row of cards with the selected tab's title below"></td>
+<td width="50%"><img src="store-assets/screenshots/switcher-stack.png" alt="Stack style: one large preview with other tabs behind it"></td>
+</tr>
+<tr>
+<td><b>Classic</b> (default): cards, with the selected tab's full title below</td>
+<td><b>Stack</b>: one large preview, with the next tabs waiting behind it</td>
+</tr>
+</table>
 
-## Keyboard and mouse reference
+**Arc**, shown at the top of this page, has compact cards with a tinted selection. Classic and Arc can show one, two or three rows.
 
-### Browser shortcuts
+### Where previews come from
 
-These work everywhere and can be changed at `chrome://extensions/shortcuts`.
+Chrome only lets an extension capture the tab you're looking at, so a tab gets its preview when you visit it. Until then, the extension redraws the page from its layout in the background. That is close to a screenshot, not exact. If it can't, the tab shows the image the page offers for link previews, or the site's icon. When you stop on a tab the browser has unloaded, it's loaded in the background for this.
 
-| Shortcut | Action | Default |
-| --- | --- | --- |
-| Open the switcher / next tab | Opens the switcher, or moves forward if it's already open | <kbd>Alt</kbd>+<kbd>Q</kbd> |
-| Previous tab | Opens the switcher, or moves backward | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> |
-| Search tabs in all windows | Global version of <kbd>F2</kbd>, also works while the address bar has focus | *not set* |
-| Search bookmarks | Global version of <kbd>F4</kbd> | *not set* |
+To fill them all in at once, use **Capture all previews now** in Settings. It shows each tab briefly, then puts everything back.
 
-### Page hotkeys
+## Search tabs
 
-Work on any web page while the switcher is closed. Configurable in Settings (<kbd>F1</kbd> to <kbd>F12</kbd>).
+Press <kbd>F2</kbd> and type any part of a title or address. If you type several words, a tab must match all of them.
 
-| Key | Action |
+On a web page, <kbd>F2</kbd> searches every window. Inside the switcher, it searches only the current window.
+
+**Split** lists the results next to one large preview:
+
+<img src="store-assets/screenshots/search-split.png" alt="Split style: search results on the left and a large preview on the right">
+
+<table>
+<tr>
+<td width="50%"><img src="store-assets/screenshots/search-classic.png" alt="Classic tab search: a grid of previews"></td>
+<td width="50%"><img src="store-assets/screenshots/search-list.png" alt="List style: compact rows grouped by window"></td>
+</tr>
+<tr>
+<td><b>Classic</b> (default): a grid of previews</td>
+<td><b>List</b>: compact rows, grouped by window</td>
+</tr>
+</table>
+
+## Search bookmarks
+
+Press <kbd>F4</kbd> to see your bookmark bar in its own order. Type to search, or open a folder with <kbd>Enter</kbd>.
+
+**Columns** puts folders side by side. <kbd>→</kbd> opens a folder and <kbd>←</kbd> goes back:
+
+<img src="store-assets/screenshots/bookmarks-columns.png" alt="Columns style: the parent folder, the current folder and the selected folder side by side">
+
+<table>
+<tr>
+<td width="50%"><img src="store-assets/screenshots/bookmarks-classic.png" alt="Classic bookmark search: a grid of folders and bookmarks"></td>
+<td width="50%"><img src="store-assets/screenshots/bookmarks-folders.png" alt="Folders style: matching bookmarks grouped by folder"></td>
+</tr>
+<tr>
+<td><b>Classic</b> (default): a grid of cards</td>
+<td><b>Folders</b>: compact rows, grouped by folder</td>
+</tr>
+</table>
+
+### Folder paths
+
+Start with `/` to work with folders in any style.
+
+| Type | Result |
 | --- | --- |
-| <kbd>F2</kbd> | Search tabs in all windows |
-| <kbd>F4</kbd> | Search bookmarks |
+| `/wo` then <kbd>Tab</kbd> | Completes the folder name, such as `/Work/` |
+| `/Work/` | Shows what's in **Work** |
+| `/Work/report` | Finds "report" in **Work** and its subfolders |
+| `/Work/Reports/` | Shows a folder inside a folder |
 
-### Inside the switcher
+## Make it yours
 
-| Key | Action |
-| --- | --- |
-| Release <kbd>Alt</kbd> | Switch to the selected tab |
-| <kbd>Q</kbd> (while holding <kbd>Alt</kbd>) | Next tab |
-| <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next / previous tab (after releasing <kbd>Alt</kbd>) |
-| <kbd>←</kbd> <kbd>→</kbd> | Move left / right |
-| <kbd>↑</kbd> <kbd>↓</kbd> | Move between rows (2- and 3-row layouts, search and bookmark grids) |
-| <kbd>Home</kbd> / <kbd>End</kbd> | First / last tab |
-| <kbd>PageUp</kbd> / <kbd>PageDown</kbd> | One screen up / down in grids |
-| <kbd>Enter</kbd> | Switch to the selected tab, or open the selected bookmark or folder |
-| <kbd>Delete</kbd> | Close the selected tab |
-| <kbd>F2</kbd> | Search tabs in this window (works while still holding <kbd>Alt</kbd>) |
-| <kbd>F4</kbd> | Switch to bookmark search |
-| Any letter | Start searching (once <kbd>Alt</kbd> is released) |
-| <kbd>Esc</kbd> | Back to the switcher from search, or close |
+Click the extension's icon to open Settings. The preview updates as you change things, and every change saves automatically.
 
-### Mouse
+<img src="store-assets/screenshots/settings.png" alt="The Settings page with style choices, appearance settings and a live preview">
 
-| Action | Result |
-| --- | --- |
-| Hover a card | Brightens it and shows its ✕ (the selection doesn't move) |
-| Click a card | Switch to that tab |
-| Click ✕ or middle-click a card | Close that tab |
-| Mouse wheel | Scroll the row or grid |
-| Click outside the panel | Close the switcher |
+Tab search and bookmark search follow the Tab Switcher's look by default. Set **Look** to **Custom** to give either one its own accent color, corners, background dim, translucency, opacity and size.
 
----
-
-## Tab search
-
-- Every word you type must appear in the tab's **title or address** (`git pull` finds *"Pull requests · my-repo"* on `github.com`).
-- Results are ranked: titles that **start** with your words come first, then matches at the start of a word, then anywhere in the title, then address-only matches. Equal matches keep recent-first order.
-- **Scope:** <kbd>F2</kbd> on a page searches **all windows**. <kbd>F2</kbd> from the <kbd>Alt</kbd>+<kbd>Q</kbd> switcher searches **this window**. The label in the search box always says which.
-
----
-
-## Bookmark search
-
-With an empty search, <kbd>F4</kbd> shows your bookmark bar **in its own order**, followed by *Other bookmarks* and *Mobile bookmarks*, just like the bar itself.
-
-### Query syntax
-
-| You type | You get |
-| --- | --- |
-| `recipes` | Bookmarks and folders whose name or address contains "recipes" |
-| `/Work/` | The contents of the **Work** folder, in bookmark order |
-| `/Work/report` | "report" anywhere inside **Work** (and its subfolders) |
-| `/Work/Reports/` | A subfolder: folders are matched in order |
-| `/wo` + <kbd>Tab</kbd> | Completes the folder name to `/Work/` |
-| `/Work report` | Same as `/Work/report` (older syntax, still supported) |
-
-- Typing the start of a folder name shows the rest in grey. <kbd>Tab</kbd> (or <kbd>Enter</kbd> after a `/`) completes it.
-- Folder names match **exactly** once a folder with that exact name exists (`/Work/` doesn't include *Workouts*), and **partially** while you're still typing (`/wo` finds *Work*).
-- Selecting a folder card and pressing <kbd>Enter</kbd> opens it.
-- Bookmarklets (`javascript:` bookmarks) are not shown, because they can't be opened from an extension.
-
----
-
-## Tab previews
-
-Browsers only let extensions take a screenshot of the tab that's **visible right now**. Visual Tab Switcher captures previews:
-
-- shortly after you switch to a tab,
-- when a page finishes loading or changes its address (for example in single-page apps),
-- when you come back to a window,
-- the moment you press <kbd>Alt</kbd>, so the tab you're leaving is up to date.
-
-Each preview is a small JPEG kept in the extension's local storage (up to 200, about 5 MB in total). When you come back to a tab, its preview is retaken only if it's older than your **Refresh previews** setting (10 seconds, 30 seconds or 1 minute) or the page's address changed.
-
-> [!TIP]
-> **Settings → Capture all previews now** quickly shows each open tab once to take its picture, then puts everything back exactly as it was: the same tab in front in every window, the same focused window, the same recent-tabs order, and unloaded tabs are unloaded again. Press any switcher shortcut to stop it.
-
-Tabs without a preview show their site icon instead.
-
----
-
-## Settings
-
-Open Settings by clicking the extension's icon in the toolbar. Every change is saved immediately, and the setup can be re-run from **Run setup again**.
-
-### Style
+<details>
+<summary><b>All settings</b></summary>
 
 | Setting | Options | Default |
 | --- | --- | --- |
+| Switcher style | Classic, Arc, Stack | Classic |
+| Search style | Classic, Split, List | Classic |
+| Bookmark style | Classic, Columns, Folders | Classic |
+| Look, for each search | Same as Tab Switcher, Custom | Same as Tab Switcher |
 | Theme | System, Light, Dark | System |
-| Accent color | Blue, Windows blue, Purple, Pink, Red, Orange, Green, Teal, White | Blue |
-| Show keyboard hints | On / Off | On |
-| Tab title position | Above preview, Below preview | Above |
-| Translucent panel | On / Off | Off |
-| Panel opacity | 30 to 100% (when translucent) | 75% |
+| Accent color | Nine colors | Blue |
+| Corners | Square, Rounded, Extra round | Rounded |
 | Background dim | None, Light, Medium, Strong | Medium |
-| Corner style | Square, Rounded, Extra round | Rounded |
-| Animations | On / Off. Off: the switcher appears instantly with no fade, hover effect or smooth scrolling | On |
-
-### Display
-
-| Setting | Options | Default |
-| --- | --- | --- |
-| Tabs in the switcher | **Auto** (one row, as many as fit), **Auto · 2 rows**, **Auto · 3 rows**, or at most 4 / 6 / 8 / 10 / 12 | Auto |
-| Show previews | On / Off | On |
-| Refresh previews | Every 10 seconds, 30 seconds or minute | 30 seconds |
+| Tab title | Above or below the preview | Above |
+| Keyboard hints | On, Off | On |
+| Translucent panel | On, Off | Off |
+| Panel opacity | 30 to 100%, when translucent | 75% |
+| Animations | On, Off | On |
+| Tabs shown | 1, 2 or 3 rows, or at most 4, 6, 8, 10 or 12 tabs | 1 row |
 | Card size | 70 to 150% | 100% |
-| Hide internal pages | Hides `chrome://`, `edge://`, `brave://`, `about:` and similar pages | Off |
+| Show previews | On, Off | On |
+| Refresh previews | When older than 10 s, 30 s or 1 min | 30 s |
+| Hide internal pages | On, Off | Off |
+| Search hotkey | <kbd>F1</kbd> to <kbd>F12</kbd>, except <kbd>F5</kbd> and <kbd>F11</kbd> | <kbd>F2</kbd> |
+| Bookmark hotkey | <kbd>F1</kbd> to <kbd>F12</kbd>, except <kbd>F5</kbd> and <kbd>F11</kbd> | <kbd>F4</kbd> |
+| Use the hotkey on web pages, for each search | On, Off | On |
 
-### Tab Search and Bookmark Search
+**Tab title** has no effect in List, Columns and Folders, which have no previews.
 
-| Setting | Options | Default |
-| --- | --- | --- |
-| Search hotkey | <kbd>F1</kbd> to <kbd>F12</kbd> | <kbd>F2</kbd> |
-| Use the search hotkey on web pages | On / Off | On |
-| Bookmark hotkey | <kbd>F1</kbd> to <kbd>F12</kbd> | <kbd>F4</kbd> |
-| Use the bookmark hotkey on web pages | On / Off | On |
+</details>
 
-Settings are stored with `chrome.storage.sync`, so they follow you to other computers where you're signed in to the browser.
+## Keyboard reference
 
-### Reset
+| Key | Action |
+| --- | --- |
+| <kbd>Alt</kbd>+<kbd>Q</kbd> | Open the switcher, or next tab |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> | Open the switcher, or previous tab |
+| <kbd>F2</kbd> / <kbd>F4</kbd> | Tab search / bookmark search |
+| Arrow keys | Move the selection |
+| <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next / previous, once <kbd>Alt</kbd> is released |
+| <kbd>Enter</kbd> | Open the selected tab, bookmark or folder |
+| <kbd>Delete</kbd> | Close the selected tab, in the switcher |
+| Any letter | Start a tab search, once <kbd>Alt</kbd> is released |
+| <kbd>Esc</kbd> | Go back, or close |
 
-**Reset extension** (at the bottom of the Tab Switcher page) puts everything back the way it was on first install: all settings return to their defaults, saved previews are deleted and the setup opens again. It asks for confirmation first. Keyboard shortcuts are kept, because browsers don't let extensions change them; reset those at `chrome://extensions/shortcuts`.
+Change the <kbd>Alt</kbd> shortcuts at `chrome://extensions/shortcuts`. You can also add global shortcuts for both searches there, so they work while the address bar has focus.
 
----
+### Prefer Ctrl+Tab?
+
+Chrome's shortcuts page doesn't accept <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, but you can set it once by hand. In Settings, find **Use Ctrl+Tab** and click **Show steps**.
+
+> [!WARNING]
+> This uses an undocumented Chrome function, so a future Chrome version could stop it from working. To go back, click **Revert** in the same place and follow the steps.
 
 ## Privacy
 
-- **No data leaves your browser.** There are no servers, accounts, analytics or ads.
-- Tab previews are stored only in the extension's local storage on your computer, and deleted when the tab is closed.
-- The extension never reads the content of web pages. It only draws the switcher on top of them and screenshots the visible tab for previews.
-- Bookmarks are read-only: the extension never changes them.
-
----
-
-## Permissions
+The extension has no servers and sends your data to no one. For a tab without a preview, it draws one on your computer and downloads that page's images again for it, without cookies. A tab the browser has unloaded is loaded again when you stop on it. Previews are stored only on your computer, and each one is deleted when you close its tab. Together they never take more than 10 MB: the oldest are deleted first. Settings use Chrome's own sync, if you have it turned on.
 
 | Permission | Why it's needed |
 | --- | --- |
-| `tabs` | Read tab titles, addresses and icons to list, switch to and close tabs |
-| `scripting` | Add the switcher to pages that were already open when the extension was installed or updated |
-| `storage` | Save your settings, the recent-tabs order and the preview thumbnails locally |
-| `bookmarks` | Read your bookmarks for bookmark search (read-only) |
-| `favicon` | Show site icons on bookmark and tab cards |
-| Access to all sites | Draw the switcher on the page you're viewing and capture the visible tab as a preview |
+| `tabs` | List, switch to and close your tabs |
+| `bookmarks` | Read your bookmarks. They are never changed |
+| `storage` | Save settings, the order of recent tabs, and previews |
+| `favicon` | Show site icons |
+| `scripting` | Work in pages that were already open when you installed it |
+| Access to all sites | Draw the switcher over the page and capture its preview |
 
----
-
-## Known limitations
-
-- **Browser pages can't show the switcher.** Chrome doesn't let extensions run on `chrome://` pages, the new-tab page or the Web Store. There, <kbd>Alt</kbd>+<kbd>Q</kbd> jumps straight to your previous tab instead, and <kbd>F2</kbd> / <kbd>F4</kbd> only work if you've set the optional global shortcuts.
-- **Unvisited tabs have no preview** until you open them once (or use *Capture all previews now*).
-- **Covered or minimized windows aren't captured**, because the browser doesn't draw them, so their screenshots would come out blank.
-- **Alt+Tab is reserved by Windows**, so while holding <kbd>Alt</kbd>, use <kbd>Q</kbd> to move.
-- **Private browsing:** incognito tabs only appear when the extension is allowed in incognito, and are never mixed with regular tabs.
-
----
-
-## Troubleshooting
+## Help
 
 <details>
 <summary><b>Alt+Q does nothing</b></summary>
 
-Another extension may already use <kbd>Alt</kbd>+<kbd>Q</kbd>, in which case Chrome doesn't assign it. Open `chrome://extensions/shortcuts` (or Settings → *Change shortcuts*) and set *Open the switcher / next tab* to a free combination. The setup screen also warns you when no shortcut is set.
+Another extension may be using it. Choose a shortcut at `chrome://extensions/shortcuts`.
 </details>
 
 <details>
-<summary><b>Alt+Shift+Q isn't set after updating</b></summary>
+<summary><b>The switcher doesn't open on some pages</b></summary>
 
-Browsers don't always assign default shortcuts for commands added in an update. Set *Previous tab* at `chrome://extensions/shortcuts`.
+Chrome blocks extensions on `chrome://` pages, the new tab page and the Chrome Web Store. There, <kbd>Alt</kbd>+<kbd>Q</kbd> goes straight to your previous tab. On any other page, try refreshing it.
 </details>
 
 <details>
-<summary><b>The switcher doesn't appear on the current page</b></summary>
+<summary><b>A tab has no preview</b></summary>
 
-It can't be drawn on browser pages (`chrome://…`, the new-tab page, the Web Store). On a normal page that was open before you installed or reloaded the extension, reload the page once.
+Visit the tab once, or use **Capture all previews now**. Pages such as `chrome://` can't be captured.
 </details>
 
 <details>
-<summary><b>Some tabs have no preview</b></summary>
+<summary><b>F2 or F4 clashes with a website</b></summary>
 
-Previews are taken when a tab is on screen. Visit the tab once, or use Settings → *Capture all previews now*. Browser pages can never be captured.
+Choose another key in Settings, or turn off **Use the hotkey on web pages**.
 </details>
 
 <details>
-<summary><b>F2 / F4 conflict with a website</b></summary>
+<summary><b>Incognito tabs are missing</b></summary>
 
-Pick different keys in Settings, or turn off *Use the hotkey on web pages* and set the optional global shortcuts at `chrome://extensions/shortcuts` instead.
+Open the extension's details in `chrome://extensions` and allow it in incognito. Incognito and regular tabs are never mixed.
 </details>
 
 <details>
-<summary><b>How do I see the setup again?</b></summary>
+<summary><b>I want to start over</b></summary>
 
-Settings → *Run setup again*. To also start over with default settings, use Settings → *Reset extension*.
+**Reset extension** in Settings restores the defaults, deletes saved previews and opens the setup again. Browser shortcuts are kept.
 </details>
 
----
+Still stuck, or have an idea? [Open an issue](https://github.com/reapertakumi/Visual-Tab-Switcher/issues). For a bug, include your browser version, the steps that cause it and what you expected.
 
-## Browser support
+## For developers
 
-Works in Google Chrome and other Chromium-based browsers (Microsoft Edge, Brave, Vivaldi, Opera), in a **recent version (Chrome 116 or newer)**.
+This is plain JavaScript with no dependencies and no build step, so the folder is the extension. After a change, click reload in `chrome://extensions`, then refresh the page you're testing on.
 
----
-
-## Project structure
-
-```text
-Visual-Tab-Switcher/
-├── manifest.json        Extension manifest (Manifest V3)
-├── background.js        Service worker: recent-tabs order, preview capture, shortcuts, messaging
-├── content.js           Tiny loader on every page: modifier keys, F2/F4, messages (~7 KB)
-├── ui.js                The switcher, search and bookmark UI, loaded on demand (closed shadow DOM, styles inlined)
-├── settings.html / .js  Settings page with live style preview
-├── welcome.html / .js   Guided first-time setup (also shown once after updating from 0.1)
-├── icons/               Extension icons (16, 48, 128 px)
-└── store-assets/        Store screenshots, promo tiles and listing text
-```
-
-### How it works
-
-- **`background.js`** keeps the most-recently-used tab order (in `chrome.storage.session`), captures preview thumbnails, scales them down to 480 px wide and stores each one under its own key in `chrome.storage.local`. A capture queue keeps within Chrome's limit of two screenshots per second, and every capture is checked so it's never saved under the wrong tab.
-- **`content.js`** is a ~7 KB loader that runs on every page. It only tracks the modifier keys, catches <kbd>F2</kbd> / <kbd>F4</kbd> and answers the background. Settings are read once the page is idle, and it only listens for settings changes, never for preview writes.
-- **`ui.js`** holds the actual switcher. It's imported the first time it's needed, or as soon as <kbd>Alt</kbd> is pressed so it's ready before <kbd>Q</kbd>. The overlay is built inside a **closed shadow root**, so page styles and scripts can't affect it. It opens with titles only and then requests previews for the cards on screen; those are freed 30 seconds after it closes.
-- The extension's own pages (Settings and setup) load `content.js` directly, so the shortcuts work there too.
-
----
-
-## Development
-
-There's no build step: the folder is the extension.
-
-1. [Load it unpacked](#install-from-source-developer-mode).
-2. After changing code, click **Reload** on the extension in `chrome://extensions`, then reload the pages you're testing on.
-3. Debugging:
-   - **Background:** `chrome://extensions` → *Service worker* → *Inspect*.
-   - **Switcher:** the page's own DevTools (the overlay lives in a closed shadow root under `<vts-switcher-root>`).
-   - **Settings / setup:** right-click the page → *Inspect*.
-
-> [!NOTE]
-> The setup opens automatically only on a fresh install, or once for people updating from version 0.1. Reloading an unpacked extension doesn't show it: use Settings → *Run setup again*.
-
----
-
-## Changelog
-
-The full history is in **[CHANGELOG.md](CHANGELOG.md)**.
-
-**0.2.0** is a complete rewrite:
-- a Windows 11-inspired design,
-- recent tabs from all windows, and hover that never moves the selection,
-- grid search and bookmark folders with <kbd>Tab</kbd> completion,
-- much more reliable previews, with *Capture all*,
-- style options with a live preview,
-- a guided setup.
-
----
-
-## Roadmap
-
-Ideas being considered:
-
-- Tab group colors and names on cards
-- A *Recently closed* row to reopen tabs
-- Number keys <kbd>1</kbd> to <kbd>9</kbd> to jump straight to a card
-- Pin and mute tabs from the switcher
-- Move a tab from another window into the current one
-- Typo-tolerant search and browsing history search
-
-Have an idea? [Open an issue](https://github.com/reapertakumi/Visual-Tab-Switcher/issues).
-
----
-
-## Contributing
-
-Bug reports and suggestions are very welcome. When reporting a bug, please include:
-
-- your browser and its version,
-- what you did, what you expected and what happened,
-- any errors from the service worker console (`chrome://extensions` → *Service worker* → *Inspect*).
+| File | What it does |
+| --- | --- |
+| `background.js` | Tracks recent tabs, captures previews and handles shortcuts |
+| `content.js` | Listens for the keys on every page |
+| `ui.js` | Draws the switcher and both searches, loaded only when needed |
+| `settings.html`, `settings.js`, `theme.js` | Settings page |
+| `welcome.html`, `welcome.js` | First-time setup |
+| `manifest.json` | Extension manifest (Manifest V3) |

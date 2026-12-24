@@ -43,6 +43,8 @@ Stop clicking through 100 folders. Press F4, type a few letters and open any boo
 • Search inside a folder: /Work/report
 
 🎨 MAKE IT YOURS
+• Three switcher styles: Classic, Arc and Stack
+• Three styles each for tab search and bookmark search
 • Light, dark or system theme and nine accent colors
 • Frosted-glass translucent panel with adjustable opacity
 • Corner style, background dim, card size and layout
@@ -80,4 +82,4 @@ Lets users switch between, search and close their open browser tabs, and search 
 - Host permission (<all_urls>): needed to draw the switcher on the page you're viewing and to capture the visible tab as a preview thumbnail. Page content is never read, stored or sent anywhere.
 
 ## Data usage
-Does not collect or transmit any user data. All settings and thumbnails stay in the browser's local storage.
+Does not collect or transmit any user data. For an open tab without a preview, the extension draws one locally from the page's layout and downloads that page's own images for it, without cookies or referrer. All settings and thumbnails stay in the browser's local storage.

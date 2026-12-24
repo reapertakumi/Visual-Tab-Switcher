@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Visual Tab Switcher: Tab Previews, Search & Bookmarks",
   "short_name": "Visual Tab Switcher",
-  "version": "0.2.0",
+  "version": "0.2.3",
   "description": "Press Alt+Q to switch tabs with live previews, F2 to search every open tab and F4 to browse bookmarks. All from the keyboard.",
   "permissions": [
     "tabs",
