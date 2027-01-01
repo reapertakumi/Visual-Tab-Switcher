@@ -40,6 +40,8 @@ export function createUI(env) {
   };
   const RENDER_LIMIT = 150; // most results the search / bookmark grid renders (it scrolls)
   const TAP_WINDOW_MS = 400;
+  const FONT = '"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif';
+  const HTML_NS = 'http://www.w3.org/1999/xhtml'; // createElement() doesn't make HTML elements in SVG and XML files
   const GLOBE_ICON = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#8a8a8a" stroke-width="1.2">' +
     '<circle cx="8" cy="8" r="6.4"/><path d="M1.6 8h12.8M8 1.6c2 2.2 2 10.6 0 12.8M8 1.6c-2 2.2-2 10.6 0 12.8"/></svg>'
@@ -99,6 +101,7 @@ export function createUI(env) {
     entry: 'tabs',
     scope: 'window',   // 'window' | 'all'
     held: false,
+    maybeHeld: false,  // opened without seeing the modifier go down (see settleHeld)
     tabs: [],
     bookmarks: null,
     currentTabId: null,
@@ -153,6 +156,15 @@ export function createUI(env) {
   }
 
   const settingsReady = env.settingsReady.then(applySettings);
+
+  // Each font weight takes about 10 ms to load the first time a page uses it: do it ahead of opening.
+  (window.requestIdleCallback || setTimeout)(() => {
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+    for (const font of [`400 13px ${FONT}`, `500 13px ${FONT}`, `600 13px ${FONT}`, '13px monospace']) {
+      ctx.font = font;
+      ctx.measureText('Aa1');
+    }
+  }, { timeout: 50 });
 
   // -------------------------------------------------------------------------
   // Opening / closing
@@ -232,6 +244,7 @@ export function createUI(env) {
     buildUI();
     S.visible = true;
     S.held = held;
+    S.maybeHeld = mode === 'tabs' && !held;
     S.entry = mode;
     S.savedSelection = S.selected;
     prevFocus = deepActiveElement();
@@ -753,7 +766,7 @@ export function createUI(env) {
   // -------------------------------------------------------------------------
 
   function el(tag, className, text) {
-    const node = document.createElement(tag);
+    const node = document.createElementNS(HTML_NS, tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
@@ -1458,7 +1471,7 @@ export function createUI(env) {
   function buildUI() {
     if (ui) ui.host.remove();
 
-    const host = document.createElement('vts-switcher-root');
+    const host = document.createElementNS(HTML_NS, 'vts-switcher-root');
     host.setAttribute('style', 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;display:block!important');
     const root = host.attachShadow({ mode: 'closed' });
 
@@ -1595,11 +1608,22 @@ export function createUI(env) {
   const isPrimaryModifier = key => key === 'Alt' || key === 'Control' || key === 'Meta';
   const sameKey = (a, b) => a.length === b.length && a.toLowerCase() === b.toLowerCase();
 
+  // The PDF viewer and frames keep the modifier's key press to themselves. The
+  // first key event after opening tells whether it is still held.
+  function settleHeld(e) {
+    if (!S.maybeHeld) return;
+    S.maybeHeld = false;
+    if (S.mode !== 'tabs') return;
+    S.held = isPrimaryModifier(e.key) ? e.type === 'keyup' || e.repeat : e.altKey || e.ctrlKey || e.metaKey;
+    if (S.held) updateHints();
+  }
+
   // Called by content.js only while the overlay is open: the page never sees
   // the keyboard. Stopping propagation doesn't cancel the default action, so
   // typing in our search box still works.
   function onKeyDown(e) {
     e.stopImmediatePropagation();
+    settleHeld(e);
     if (!e.repeat) keepOpen(); // a key that's stuck or held down doesn't count
     handleOverlayKey(e);
   }
@@ -1688,6 +1712,7 @@ export function createUI(env) {
   function onKeyUp(e) {
     const primary = isPrimaryModifier(e.key);
     e.stopImmediatePropagation();
+    settleHeld(e);
     if (primary) e.preventDefault(); // don't let Alt focus the browser menu
     if (S.held && primary && !e.altKey && !e.ctrlKey && !e.metaKey) {
       S.held = false;
@@ -1702,6 +1727,13 @@ export function createUI(env) {
 
   function onBlur() {
     hide({ restoreFocus: false });
+  }
+
+  // A frame took the keyboard, e.g. the PDF viewer when it finishes loading: take it back.
+  function keepFocus() {
+    if (!S.visible) return;
+    prevFocus = deepActiveElement();
+    (S.mode === 'tabs' ? ui.overlay : ui.input).focus({ preventScroll: true });
   }
 
   function onVisibility() {
@@ -1726,7 +1758,7 @@ export function createUI(env) {
 
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   background:var(--scrim);color:var(--text);outline:none;cursor:default;user-select:none;
-  font:400 13px/1.4 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  font:400 13px/1.4 ${FONT};
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;animation:vts-fade .12s ease-out}
 
 .dark{--scrim:rgba(0,0,0,.42);--surface:32,32,32;--surface-hi:42,42,42;--layer:rgba(255,255,255,.045);
@@ -1965,7 +1997,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
     get visible() { return S.visible; },
     openSwitcher, openDirect, cycle, applyShots: lateShots,
     settingsChanged: applySettings,
-    onKeyDown, onKeyUp, onKeyPress, onBlur, onVisibility, onResize,
+    onKeyDown, onKeyUp, onKeyPress, onBlur, keepFocus, onVisibility, onResize,
     destroy
   };
 }

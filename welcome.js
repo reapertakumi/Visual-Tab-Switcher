@@ -157,6 +157,12 @@ function openShortcutsPage() {
   chrome.tabs.create({ url: isEdge ? 'edge://extensions/shortcuts' : 'chrome://extensions/shortcuts' });
 }
 
+// Only the user can let an extension run on file:// pages, on its details page.
+function openDetailsPage() {
+  const isEdge = navigator.userAgent.includes('Edg/');
+  chrome.tabs.create({ url: `${isEdge ? 'edge' : 'chrome'}://extensions/?id=${chrome.runtime.id}` });
+}
+
 // Looping "Hold Alt → tap Q → release" animation.
 function animateKeys() {
   const frames = [
@@ -242,6 +248,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await load();
   render();
   loadShortcuts();
+  chrome.extension.isAllowedFileSchemeAccess().then(on => { $('fileAccess').hidden = on; });
+  $('fileAccessBtn').addEventListener('click', openDetailsPage);
   animateKeys();
   watchOverlay();
   setupCapture();

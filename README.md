@@ -213,6 +213,8 @@ Another extension may be using it. Choose a shortcut at `chrome://extensions/sho
 <summary><b>The switcher doesn't open on some pages</b></summary>
 
 Chrome blocks extensions on `chrome://` pages, the new tab page and the Chrome Web Store. There, <kbd>Alt</kbd>+<kbd>Q</kbd> goes straight to your previous tab. On any other page, try refreshing it.
+
+For PDFs and other files on your computer (`file://`), open the extension's details in `chrome://extensions`, turn on **Allow access to file URLs**, then refresh your open pages. Chrome keeps this off until you allow it. **Work on local files** in Settings takes you there. The PDF viewer keeps <kbd>F2</kbd> and <kbd>F4</kbd> to itself: open the switcher first and press them there, or set a global search shortcut.
 </details>
 
 <details>

@@ -382,6 +382,19 @@ function openShortcutsPage() {
   chrome.tabs.create({ url: isEdge ? 'edge://extensions/shortcuts' : 'chrome://extensions/shortcuts' });
 }
 
+// Only the user can let an extension run on file:// pages, on its details page.
+function openDetailsPage() {
+  const isEdge = navigator.userAgent.includes('Edg/');
+  chrome.tabs.create({ url: `${isEdge ? 'edge' : 'chrome'}://extensions/?id=${chrome.runtime.id}` });
+}
+
+async function loadFileAccess() {
+  const on = await chrome.extension.isAllowedFileSchemeAccess();
+  $('fileAccessOn').hidden = !on;
+  $('fileAccessBtn').hidden = on;
+  if (on) $('fileAccessDesc').textContent = 'PDFs and other files opened from your computer';
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   addLookRows();
   fillHotkeySelect($('searchHotkey'));
@@ -404,6 +417,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // The "Change" buttons and the shortcut keys themselves (Alt+Q, …) open the browser's shortcuts page.
   document.querySelectorAll('[data-open-shortcuts]').forEach(btn => btn.addEventListener('click', openShortcutsPage));
 
+  $('fileAccessBtn').addEventListener('click', openDetailsPage);
+
   // Ctrl+Tab (on a Mac, Chrome names the keys differently and this isn't tested: not offered)
   $('ctrlTabRow').hidden = navigator.platform.startsWith('Mac');
   $('ctrlTabCode').textContent = CTRL_TAB_CODE;
@@ -422,7 +437,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (_) { /* defaults */ }
   try {
     render();
-    await loadShortcuts();
+    await Promise.all([loadShortcuts(), loadFileAccess()]);
   } finally {
     document.body.offsetWidth; // settle the styles first, so showing the page doesn't animate them
     document.documentElement.classList.add('ready');

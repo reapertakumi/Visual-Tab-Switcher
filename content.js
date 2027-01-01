@@ -150,7 +150,11 @@
   function onBlur(e) {
     if (e.target !== window) return;
     mods.alt = mods.ctrl = mods.meta = false;
-    if (ui) ui.onBlur();
+    // Only known once the focus has moved: still this page (a frame in it), or somewhere else?
+    setTimeout(() => {
+      if (!ui) return;
+      if (document.hasFocus()) ui.keepFocus(); else ui.onBlur();
+    });
   }
 
   // Leaving the page: otherwise it could still be open when you come back with the Back button.
@@ -158,7 +162,20 @@
     if (ui) ui.onBlur();
   }
 
+  // The background sleeps after 30 s and can take a second or two to wake up. Pressing
+  // Alt wakes it a little early, but the PDF viewer hides that press, and local files
+  // are often read for a while. So while you're on one of those, stay ready.
+  const keepReady = location.protocol === 'file:' || document.contentType === 'application/pdf';
+  let warmTimer = 0;
+  function stayReady() {
+    if (!keepReady || document.hidden || !document.hasFocus()) return;
+    if (!alive()) { destroy(); return; }
+    loadUI().catch(() => {});
+    send({ action: 'ping' });
+  }
+
   function onVisibility() {
+    stayReady();
     if (ui) ui.onVisibility();
   }
 
@@ -179,6 +196,7 @@
   ];
 
   function destroy() {
+    clearInterval(warmTimer);
     for (const [t, type, fn, capture] of listeners) t.removeEventListener(type, fn, capture);
     try { chrome.runtime.onMessage.removeListener(onMessage); } catch (_) {}
     try { chrome.storage.sync.onChanged.removeListener(onSettingsChanged); } catch (_) {}
@@ -192,6 +210,8 @@
   chrome.storage.sync.onChanged.addListener(onSettingsChanged);
   window.__vtsDestroy = destroy;
 
+  if (keepReady) warmTimer = setInterval(stayReady, 20000);
+
   // Read settings once the page has finished its own work.
-  (window.requestIdleCallback || setTimeout)(() => { if (alive()) loadSettings(); }, { timeout: 3000 });
+  (window.requestIdleCallback || setTimeout)(() => { if (alive()) { loadSettings(); stayReady(); } }, { timeout: 3000 });
 })();

@@ -4,6 +4,20 @@ All notable changes to Visual Tab Switcher are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] - 2027-01-01
+
+### Added
+- **Work on local files** in Settings and a tip at the end of the setup: take you to Chrome's *Allow access to file URLs*, which the switcher and both searches need on PDFs and other files on your computer.
+
+### Changed
+- The first time you open the switcher on a page is a little faster, on every site.
+
+### Fixed
+- Releasing <kbd>Alt</kbd> switches tabs in PDFs too. Before, the switcher stayed open.
+- The switcher no longer disappears when you open it while a PDF is still loading.
+- The switcher opens right away on PDFs, images, text and other local files. It could take a second or more after you had been on one for a while.
+- The switcher and both searches open on SVG and XML files.
+
 ## [0.2.3] - 2026-12-24
 
 ### Fixed
@@ -167,7 +181,8 @@ A complete rewrite. Every part of the extension was rebuilt for speed, reliabili
 - Tab search and bookmark search with <kbd>F2</kbd> and <kbd>F4</kbd>.
 - Settings page with theme, highlight color, number of tabs and preview options.
 
-[0.2.3]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.2...HEAD
+[0.2.4]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.3...HEAD
+[0.2.3]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2...0.2.1
 [0.2.0]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/40a337b...0.2
