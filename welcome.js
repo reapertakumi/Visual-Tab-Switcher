@@ -32,7 +32,7 @@ const ACCENTS = [
   ['#3b82f6', 'Blue'], ['#0078d4', 'Windows blue'], ['#8b5cf6', 'Purple'], ['#ec4899', 'Pink'],
   ['#ef4444', 'Red'], ['#f59e0b', 'Orange'], ['#10b981', 'Green'], ['#14b8a6', 'Teal'], ['#e5e5e5', 'White']
 ];
-const STEPS = ['welcome', 'switch', 'search', 'style', 'previews', 'done'];
+const STEPS = ['welcome', 'switch', 'search', 'style', 'previews', 'files', 'done'];
 
 const $ = id => document.getElementById(id);
 let settings = { ...DEFAULTS };
@@ -157,12 +157,6 @@ function openShortcutsPage() {
   chrome.tabs.create({ url: isEdge ? 'edge://extensions/shortcuts' : 'chrome://extensions/shortcuts' });
 }
 
-// Only the user can let an extension run on file:// pages, on its details page.
-function openDetailsPage() {
-  const isEdge = navigator.userAgent.includes('Edg/');
-  chrome.tabs.create({ url: `${isEdge ? 'edge' : 'chrome'}://extensions/?id=${chrome.runtime.id}` });
-}
-
 // Looping "Hold Alt → tap Q → release" animation.
 function animateKeys() {
   const frames = [
@@ -248,8 +242,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   await load();
   render();
   loadShortcuts();
-  chrome.extension.isAllowedFileSchemeAccess().then(on => { $('fileAccess').hidden = on; });
-  $('fileAccessBtn').addEventListener('click', openDetailsPage);
+  chrome.extension.isAllowedFileSchemeAccess().then(on => {
+    $('fileAccessOn').hidden = !on;
+    $('fileAccessBtn').hidden = $('fileAccessNote').hidden = on;
+  });
   animateKeys();
   watchOverlay();
   setupCapture();

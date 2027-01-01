@@ -720,12 +720,40 @@ function activateTab(tabId, windowId) {
 }
 
 // ---------------------------------------------------------------------------
+// Local files: blocked until the user turns on "Allow access to file URLs"
+// ---------------------------------------------------------------------------
+
+const FILE_ACCESS_PAGE = chrome.runtime.getURL('file-access.html');
+let fileAccessPrompt = null; // being opened: a second key press doesn't open another
+
+async function isBlockedFile(tab) {
+  return /^file:/i.test(tab.url || '') && !(await chrome.extension.isAllowedFileSchemeAccess());
+}
+
+function askFileAccess(tab) {
+  fileAccessPrompt ||= openFileAccessPrompt(tab).catch(() => {}).finally(() => { fileAccessPrompt = null; });
+  return fileAccessPrompt;
+}
+
+async function openFileAccessPrompt(tab) {
+  const [open] = await chrome.tabs.query({ url: FILE_ACCESS_PAGE });
+  if (open) return chrome.windows.update(open.windowId, { focused: true });
+  const win = await chrome.windows.get(tab.windowId);
+  const width = 480, height = 300;
+  await chrome.windows.create({
+    url: FILE_ACCESS_PAGE, type: 'popup', width, height,
+    left: Math.round(win.left + (win.width - width) / 2), top: Math.round(win.top + (win.height - height) / 2)
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
 
 async function openSwitcher(direction, fromTab) {
   const tab = await resolveTab(fromTab);
-  if (!tab) return;
+  if (!tab || tab.url === FILE_ACCESS_PAGE) return;
+  if (await isBlockedFile(tab)) return askFileAccess(tab);
 
   // Already open: just move the selection (no tab list needed).
   if (mem.overlayTabs.has(tab.id)) {
@@ -751,7 +779,8 @@ function quickSwitch(tab, tabs, direction) {
 
 async function openDirect(kind, fromTab) {
   const tab = await resolveTab(fromTab);
-  if (!tab) return;
+  if (!tab || tab.url === FILE_ACCESS_PAGE) return;
+  if (await isBlockedFile(tab)) return askFileAccess(tab);
   const action = kind === 'bookmarks' ? 'openBookmarks' : 'openSearch';
   const r = await deliver(tab, { action });
   if (!r && !isOwnPage(tab.url) && (await injectContentScript(tab.id))) sendToTab(tab.id, { action });

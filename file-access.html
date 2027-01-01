@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turn on file access</title>
+  <script src="theme.js"></script>
+  <style>
+    :root { --bg: #f9f9f9; --stroke: rgba(0, 0, 0, .16); --layer: rgba(0, 0, 0, .05); --text: #1a1a1a; --text-2: rgba(0, 0, 0, .64); color-scheme: light; }
+    :root.dark { --bg: #202020; --stroke: rgba(255, 255, 255, .18); --layer: rgba(255, 255, 255, .06); --text: #fff; --text-2: rgba(255, 255, 255, .72); color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 24px; background: var(--bg); color: var(--text);
+      font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    h1 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+    p { color: var(--text-2); }
+    .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+    button { font: inherit; color: inherit; height: 34px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--stroke); background: transparent; cursor: pointer; }
+    button:hover { background: var(--layer); }
+    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+    button.primary:hover { filter: brightness(1.08); }
+    button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <h1>Turn on file access to switch tabs here</h1>
+  <p>Chrome keeps extensions off PDFs, HTML pages and other files on your computer until you allow it. Turn on “Allow access to file URLs”, then go back to your file and try again.</p>
+  <div class="buttons">
+    <button id="notNow">Not now</button>
+    <button class="primary" id="fileAccessBtn" autofocus>Open extension settings</button>
+  </div>
+  <script src="file-access.js"></script>
+</body>
+</html>

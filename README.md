@@ -214,7 +214,7 @@ Another extension may be using it. Choose a shortcut at `chrome://extensions/sho
 
 Chrome blocks extensions on `chrome://` pages, the new tab page and the Chrome Web Store. There, <kbd>Alt</kbd>+<kbd>Q</kbd> goes straight to your previous tab. On any other page, try refreshing it.
 
-For PDFs and other files on your computer (`file://`), open the extension's details in `chrome://extensions`, turn on **Allow access to file URLs**, then refresh your open pages. Chrome keeps this off until you allow it. **Work on local files** in Settings takes you there. The PDF viewer keeps <kbd>F2</kbd> and <kbd>F4</kbd> to itself: open the switcher first and press them there, or set a global search shortcut.
+For PDFs and other files on your computer (`file://`), open the extension's details in `chrome://extensions`, turn on **Allow access to file URLs**, then refresh your open pages. Chrome keeps this off until you allow it. Pressing <kbd>Alt</kbd>+<kbd>Q</kbd> on such a file takes you there. The PDF viewer keeps <kbd>F2</kbd> and <kbd>F4</kbd> to itself: open the switcher first and press them there, or set a global search shortcut.
 </details>
 
 <details>
@@ -254,4 +254,5 @@ This is plain JavaScript with no dependencies and no build step, so the folder i
 | `ui.js` | Draws the switcher and both searches, loaded only when needed |
 | `settings.html`, `settings.js`, `theme.js` | Settings page |
 | `welcome.html`, `welcome.js` | First-time setup |
+| `file-access.html`, `file-access.js` | Message shown on local files while file access is off |
 | `manifest.json` | Extension manifest (Manifest V3) |

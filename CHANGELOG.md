@@ -4,6 +4,15 @@ All notable changes to Visual Tab Switcher are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.5] - 2027-01-01
+
+### Added
+- Pressing <kbd>Alt</kbd>+<kbd>Q</kbd> on a PDF, HTML page or other local file while file access is off now says so and takes you to the switch. Before, it jumped to another tab without a word. Global search shortcuts do the same.
+- A step in the setup for using the switcher on local files.
+
+### Removed
+- **Work on local files** in Settings. The setup and the new message take its place.
+
 ## [0.2.4] - 2027-01-01
 
 ### Added
@@ -181,7 +190,8 @@ A complete rewrite. Every part of the extension was rebuilt for speed, reliabili
 - Tab search and bookmark search with <kbd>F2</kbd> and <kbd>F4</kbd>.
 - Settings page with theme, highlight color, number of tabs and preview options.
 
-[0.2.4]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.3...HEAD
+[0.2.5]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.4...HEAD
+[0.2.4]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.3...0.2.4
 [0.2.3]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/reapertakumi/Visual-Tab-Switcher/compare/0.2...0.2.1

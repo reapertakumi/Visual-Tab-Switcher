@@ -321,7 +321,19 @@
         <p class="note">You can skip this. Previews fill in by themselves as you use your tabs.</p>
       </section>
 
-      <!-- 6. Done -->
+      <!-- 6. Local files -->
+      <section class="step" data-step="files">
+        <h1>Use it on your own files too</h1>
+        <p class="lead">The switcher also works on PDFs, HTML pages, images and other files you open from your computer. Chrome asks you to allow this yourself.</p>
+        <div class="row">
+          <div class="label"><b>File access</b><span>Turn on “Allow access to file URLs” on the page that opens</span></div>
+          <span class="status ok" id="fileAccessOn" hidden><i></i><span>On</span></span>
+          <button class="btn" id="fileAccessBtn">Turn on</button>
+        </div>
+        <p class="note" id="fileAccessNote">You can skip this. Chrome closes this setup when you turn it on. That's fine: everything you picked is saved.</p>
+      </section>
+
+      <!-- 7. Done -->
       <section class="step center" data-step="done">
         <div class="check"><svg width="30" height="30" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg></div>
         <h1>You're all set</h1>
@@ -334,7 +346,6 @@
           <div><kbd>← →</kbd><span>Move the selection</span></div>
           <div><kbd>Delete</kbd><span>Close the selected tab</span></div>
         </div>
-        <p class="note" id="fileAccess" hidden>To use the switcher on PDFs and other files on your computer, <button class="link" id="fileAccessBtn" style="padding:0;text-decoration:underline">open the extension's details</button> and turn on “Allow access to file URLs”. Then refresh your open pages.</p>
       </section>
     </div>
 
@@ -348,6 +359,7 @@
   </div>
 
   <script src="welcome.js"></script>
+  <script src="file-access.js"></script>
   <!-- The real switcher, so Alt+Q / F2 / F4 can be tried right here -->
   <script src="content.js"></script>
 </body>
